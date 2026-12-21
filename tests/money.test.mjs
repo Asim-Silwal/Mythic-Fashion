@@ -1,0 +1,227 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { makeDb, signIn, OTHER } from "./db.mjs";
+
+async function setup() {
+  const db = await makeDb();
+  const [women, men] = (await db.query("select * from products order by price_per_piece")).rows;
+  const s = {
+    db, women, men,
+    async order({ pay = "cod", payer = "customer", delivery = 150, items = [[women, 1]] } = {}) {
+      const id = randomUUID();
+      await db.query("select create_order($1,'Sita','98','Kathmandu',$2,$3,$4,50,'',$5)", [id, delivery, payer, pay,
+        JSON.stringify(items.map(([p, q]) => ({ product_id: p.id, quantity: q })))]);
+      return id;
+    },
+    get: async (id) => (await db.query("select * from order_summary where id=$1", [id])).rows[0],
+    async next(id, times = 1) {
+      for (let i = 0; i < times; i++) await db.query("select advance_order($1,$2)", [id, (await s.get(id)).state]);
+      return (await s.get(id)).state;
+    },
+    async undo(id) {
+      await db.query("select undo_last_step($1,$2)", [id, (await s.get(id)).state]);
+      return (await s.get(id)).state;
+    },
+    async bal() {
+      const { rows } = await db.query("select * from account_balances");
+      return Object.fromEntries(rows.map((x) => [x.account, x.balance]));
+    },
+    async withdraw(amount, fee, orders = []) {
+      const id = randomUUID();
+      await db.query("select create_withdrawal($1,$2,$3,null,'',$4)", [id, amount, fee, orders]);
+      return id;
+    },
+    dash: async () => (await db.query("select period_totals(np_today(), np_today()) d")).rows[0].d,
+  };
+  return s;
+}
+
+test("(a) prepaid order: Processing to Settled", async () => {
+  const s = await setup();
+  const id = await s.order({ pay: "prepaid" });
+  assert.deepEqual(await s.bal(), { my_bank: 849, pd_pending: 0, pd_available: 0 });
+  assert.equal(await s.next(id), "packed");
+  assert.equal(await s.next(id), "delivery_processed");
+  assert.equal(await s.next(id), "picked_up");
+  assert.equal(await s.next(id), "settled");
+  assert.deepEqual(await s.bal(), { my_bank: 849, pd_pending: 0, pd_available: -150 });
+  assert.equal((await s.get(id)).profit, 849 - 360 - 150 - 50);
+  assert.equal(await s.undo(id), "picked_up");
+  assert.deepEqual(await s.bal(), { my_bank: 849, pd_pending: 0, pd_available: 0 });
+});
+
+test("(b) COD order: Processing to Settled, both delivery examples", async () => {
+  const s = await setup();
+  const a = await s.order();
+  assert.equal((await s.bal()).pd_pending, 849);
+  assert.equal(await s.next(a, 4), "delivered");
+  assert.deepEqual(await s.bal(), { my_bank: 0, pd_pending: 849, pd_available: 0 });
+  assert.equal(await s.next(a), "completed");
+  assert.deepEqual(await s.bal(), { my_bank: 0, pd_pending: 0, pd_available: 699 });
+  await assert.rejects(s.next(a), /no next step/);
+  const w = await s.withdraw(699, 10, [a]);
+  assert.equal((await s.get(a)).state, "settled");
+  assert.equal((await s.get(a)).profit, 279);
+  assert.deepEqual(await s.bal(), { my_bank: 689, pd_pending: 0, pd_available: 0 });
+  await assert.rejects(s.undo(a), /Undo the withdrawal/);
+  await s.db.query("select void_withdrawal($1)", [w]);
+  assert.equal((await s.get(a)).state, "completed");
+  assert.deepEqual(await s.bal(), { my_bank: 0, pd_pending: 0, pd_available: 699 });
+  assert.equal(await s.undo(a), "delivered");
+
+  const free = await s.order({ payer: "me" });
+  await s.next(free, 5);
+  assert.equal((await s.get(free)).bill_total, 699);
+  assert.equal((await s.bal()).pd_available, 549);
+  assert.equal((await s.get(free)).profit, 699 - 360 - 150 - 50);
+});
+
+test("(c) returned order, and its charge never blocks settling others", async () => {
+  const s = await setup();
+  const r = await s.order();
+  await assert.rejects(s.db.query("select close_order($1,'returned')", [r]), /picked-up/);
+  await s.next(r, 3);
+  await assert.rejects(s.db.query("select close_order($1,'cancelled')", [r]), /cancelled/);
+  await s.db.query("select close_order($1,'returned')", [r]);
+  assert.deepEqual(await s.bal(), { my_bank: 0, pd_pending: 0, pd_available: -150 });
+  assert.equal((await s.get(r)).profit, -200);
+  const a = await s.order(), b = await s.order();
+  await s.next(a, 5);
+  await s.next(b, 5);
+  assert.equal((await s.bal()).pd_available, 1248);
+  await s.withdraw(1248, 5, [a, b]);
+  assert.equal((await s.get(a)).state, "settled");
+  assert.equal((await s.get(b)).state, "settled");
+  assert.deepEqual([(await s.get(a)).fee_share, (await s.get(b)).fee_share], [3, 2]);
+  const d = await s.dash();
+  assert.equal(d.revenue, 1398);
+  assert.equal(d.delivery_cost, 150);
+  assert.equal(d.packaging, 150);
+  assert.equal(d.fees, 5);
+  assert.equal(d.net_profit, 1398 - 720 - 150 - 150 - 5);
+  assert.equal(d.delivered, 2);
+});
+
+test("(d) withdraw Rs 12,000 with a Rs 10 fee", async () => {
+  const s = await setup();
+  await s.db.query("select set_balance('pd_available',12000,'')");
+  await assert.rejects(s.withdraw(12001, 10), /Only Rs 12000/);
+  await s.withdraw(12000, 10);
+  assert.deepEqual(await s.bal(), { my_bank: 11990, pd_pending: 0, pd_available: 0 });
+  assert.equal((await s.dash()).fees, 10);
+});
+
+test("partial and manual withdrawals settle the oldest fully covered orders", async () => {
+  const s = await setup();
+  const a = await s.order(), b = await s.order();
+  await s.next(a, 5);
+  await s.next(b, 5);
+  await s.withdraw(1000, 10);
+  assert.equal((await s.get(a)).state, "settled");
+  assert.equal((await s.get(b)).state, "completed");
+  assert.equal((await s.get(b)).remaining, 398);
+  await assert.rejects(s.undo(b), /already withdrawn/);
+  await s.withdraw(398, 5, [b]);
+  assert.equal((await s.get(b)).state, "settled");
+  assert.equal((await s.get(b)).fee_share, 10);
+  assert.equal((await s.bal()).pd_available, 0);
+});
+
+test("cancel, refund, undo, expenses and old prices", async () => {
+  const s = await setup();
+  const p = await s.order({ pay: "prepaid", items: [[s.women, 2], [s.men, 1]] });
+  assert.equal((await s.bal()).my_bank, 2 * 699 + 999 + 150);
+  await s.db.query("update products set price_per_piece=1 where id=$1", [s.men.id]);
+  assert.equal((await s.get(p)).items_total, 2397);
+  await s.db.query("select close_order($1,'cancelled',2547)", [p]);
+  assert.equal((await s.bal()).my_bank, 0);
+  assert.equal((await s.get(p)).profit, 0);
+  assert.equal(await s.undo(p), "processing");
+  assert.equal((await s.bal()).my_bank, 2547);
+  const e = randomUUID();
+  await s.db.query("select create_expense($1,np_today(),'ads',500,'')", [e]);
+  await s.db.query("select create_expense($1,np_today(),'stock_purchase',1000,'')", [randomUUID()]);
+  assert.equal((await s.bal()).my_bank, 1047);
+  assert.equal((await s.dash()).net_profit, -500);
+  await s.db.query("select void_expense($1)", [e]);
+  assert.equal((await s.bal()).my_bank, 1547);
+  assert.equal((await s.dash()).net_profit, 0);
+});
+
+test("double taps do nothing twice; the ledger is locked; shops are separate", async () => {
+  const s = await setup();
+  const id = await s.order();
+  await s.db.query("select advance_order($1,'processing')", [id]);
+  await s.db.query("select advance_order($1,'processing')", [id]);
+  assert.equal((await s.get(id)).state, "packed");
+  await assert.rejects(s.db.query("update ledger_entries set amount=1"), /permission denied/);
+  await assert.rejects(s.db.query("update orders set bill_total=1"), /permission denied/);
+  await assert.rejects(s.db.query("select _post(null,'my_bank','adjustment',1,null)"), /permission denied/);
+  await signIn(s.db, OTHER);
+  assert.equal((await s.db.query("select * from order_summary")).rows.length, 0);
+  assert.equal((await s.db.query("select * from products")).rows.length, 2);
+  await assert.rejects(s.db.query("select advance_order($1,'packed')", [id]), /not found/);
+});
+
+test("ad top-up: $10 at 147.90 is Rs 1,479 of ad spend, and the charts agree with the totals", async () => {
+  const s = await setup();
+  const id = randomUUID();
+  const topup = () => s.db.query("select log_ad_topup($1,np_today(),'Meta',1000,147.90,0,'')", [id]);
+  await topup();
+  await topup();
+  assert.equal((await s.bal()).my_bank, -1479);
+  await s.db.query("select log_ad_topup($1,np_today(),'Meta',550,148.35,25,'')", [randomUUID()]);
+  assert.equal((await s.bal()).my_bank, -1479 - 816 - 25);
+  await s.next(await s.order(), 5);
+  const d = (await s.db.query("select dashboard(np_today(),np_today(),np_today()-1,np_today()-1,np_today()-13) d")).rows[0].d;
+  assert.equal(d.now.ads, 2320);
+  assert.equal(d.usd_cents, 1550);
+  assert.equal(d.now.net_profit, 289 - 2320 + 150 - 150);
+  assert.equal(d.prev.net_profit, 0);
+  assert.equal(d.daily.length, 14);
+  assert.equal(d.daily.reduce((n, x) => n + x.net_profit, 0), d.now.net_profit);
+  assert.equal(d.products[0].pieces, 1);
+  assert.equal(d.products[0].margin, 339);
+  const h = (await s.db.query("select balance_history(np_today()-29, np_today()) h")).rows[0].h;
+  assert.equal(h.length, 30);
+  assert.deepEqual([h[0].bank, h[29].bank, h[29].pd], [0, -2320, 699]);
+  await assert.rejects(s.db.query("select log_ad_topup($1,np_today(),'Meta',0,147.9,0,'')", [randomUUID()]), /dollars/);
+});
+
+test("Pick & Drop: recording a parcel moves the order to Delivery Processed once, without moving money", async () => {
+  const s = await setup();
+  const id = await s.order();
+  const before = await s.bal();
+  const send = () => s.db.query("select record_pnd_shipment($1,'ZLU-001','ME-0001','https://x/t','KATHMANDU VALLEY','kathmandu',849,true)", [id]);
+  await send();
+  await send();
+  assert.equal((await s.get(id)).state, "delivery_processed");
+  assert.deepEqual(await s.bal(), before);
+  const rows = (await s.db.query("select * from pnd_shipments")).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].pnd_order_id, "ZLU-001");
+  const steps = (await s.db.query("select to_state from order_state_history where order_id=$1 order by id", [id])).rows.map((r) => r.to_state);
+  assert.deepEqual(steps, ["processing", "packed", "delivery_processed"]);
+  assert.equal(await s.undo(id), "packed");
+  await signIn(s.db, OTHER);
+  assert.equal((await s.db.query("select * from pnd_shipments")).rows.length, 0);
+  await assert.rejects(s.db.query("select record_pnd_shipment($1,'X','R','','B','A',1,true)", [id]), /not found/);
+});
+
+test("discount: comes off the bill and the profit, never below zero", async () => {
+  const s = await setup();
+  const id = randomUUID();
+  const make = (discount) => s.db.query("select create_order($1,'Sita','9800000000','Kathmandu',150,'customer','cod',50,'',$2,$3)",
+    [id, JSON.stringify([{ product_id: s.women.id, quantity: 3 }]), discount]);
+  await assert.rejects(make(3 * 699 + 1), /Discount/);
+  await make(97);
+  const o = await s.get(id);
+  assert.deepEqual([o.items_total, o.discount, o.bill_total, o.pieces], [2097, 97, 2000 + 150, 3]);
+  assert.equal((await s.bal()).pd_pending, 2150);
+  await s.next(id, 5);
+  const done = await s.get(id);
+  assert.equal(done.revenue, 2000);
+  assert.equal(done.profit, 2000 - 3 * 360 - 50);
+  assert.equal((await s.bal()).pd_available, 2000);
+});
