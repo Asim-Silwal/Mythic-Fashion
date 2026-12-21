@@ -7,6 +7,7 @@ import { CalendarClock, ChevronLeft, ExternalLink, MapPin, Pencil, Phone, Printe
 import { pndBranches, pndConfig, pndDetails, pndPhone, type PndDetails } from "@/lib/pnd";
 import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
+import { TitleBar } from "@/components/title-bar";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import { nextState, STATE_LABEL, type Order, type OrderState } from "@/lib/types";
@@ -60,6 +61,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <StateTag state={o.state} />
         </div>
       </div>
+      <TitleBar title={o.customer_name} back={{ href: "/orders", label: "Orders" }} />
 
       {!closed && (
         <section className="card space-y-5" aria-label="Progress">

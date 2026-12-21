@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { Result } from "@/app/actions";
 import { uuid } from "@/lib/format";
+import { useSheetDrag } from "@/lib/sheet-drag";
 
 type Props = {
   action: (prev: Result, data: FormData) => Promise<Result>;
@@ -24,6 +25,7 @@ export function ActionForm({ action, children, submit, busy = "Saving…", submi
   const [state, run, pending] = useActionState(action, {});
   const form = useRef<HTMLFormElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  useSheetDrag(dialog);
   // Same id until the save succeeds, so a retry or double tap never records twice
   const id = useRef("");
 

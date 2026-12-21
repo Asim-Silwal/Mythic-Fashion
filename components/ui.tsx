@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, Banknote, Box, CircleX, ClipboardList, PackageCheck, Truck, Undo2, Van, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { STATE_LABEL, type OrderState } from "@/lib/types";
+import { TitleBar } from "./title-bar";
 
 export function Field({ label, hint, prefix, ...props }: { label: string; hint?: ReactNode; prefix?: string } & Omit<ComponentProps<"input">, "prefix">) {
   return (
@@ -60,4 +61,7 @@ export function Delta({ now, prev, upIsGood = true, onHero }: { now: number; pre
 }
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) =>
-  <header className="flex min-h-12 flex-wrap items-center justify-between gap-3"><h1>{title}</h1>{children}</header>;
+  <>
+    <header className="flex min-h-12 flex-wrap items-center justify-between gap-3"><h1>{title}</h1>{children}</header>
+    <TitleBar title={title} />
+  </>;

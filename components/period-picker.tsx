@@ -4,9 +4,11 @@ import { CalendarRange } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
 import { PERIODS } from "@/lib/format";
+import { useSheetDrag } from "@/lib/sheet-drag";
 
 export function PeriodPicker({ base, period, from, to, today }: { base: string; period: string; from: string; to: string; today: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useSheetDrag(dialog);
   return (
     <>
       <nav aria-label="Period" className="chips">

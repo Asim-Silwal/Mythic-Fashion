@@ -36,8 +36,8 @@
   --color-sun: var(--sun); --color-sun-hover: var(--sun-hover); --color-on-sun: var(--on-sun); --color-sun-soft: var(--sun-soft);
   --color-sun-ink: var(--sun-ink); --color-good: var(--good); --color-good-soft: var(--good-soft); --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
-  --font-sans: var(--font-body), system-ui, sans-serif;
-  --font-display: var(--font-head), var(--font-body), system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-head), system-ui, -apple-system, sans-serif;
   --shadow-card: var(--shadow);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* A critically damped spring (Apple: damping 1.0, response 0.35s). No overshoot, settles in ~0.5s. */
@@ -47,7 +47,9 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; scroll-padding-block: 6rem; }
   body { @apply bg-paper text-ink antialiased; font-kerning: normal; font-optical-sizing: auto; line-height: 1.45; }
-  h1 { @apply font-display text-[1.75rem] font-bold leading-tight tracking-[-0.02em] md:text-[2rem]; text-wrap: balance; }
+  h1 { @apply font-display text-[2.125rem] font-bold leading-[1.1] tracking-[-0.022em] md:text-[2rem]; text-wrap: balance; }
+  small, .text-xs { letter-spacing: 0.01em; }
+  .text-sm { letter-spacing: 0.005em; }
   h2 { @apply font-display text-lg font-semibold leading-snug tracking-[-0.01em]; }
   button, summary, select { cursor: pointer; }
   button, a, label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -100,9 +102,16 @@
     dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; max-height: calc(100dvh - 2rem); border-radius: 1.75rem 1.75rem 0 0; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); transform: translateY(100%); opacity: 1; }
     dialog[open] { transform: none; }
     @starting-style { dialog[open] { transform: translateY(100%); } }
+    /* While a finger holds the sheet it follows 1:1, with no easing in the way */
+    dialog { touch-action: none; overscroll-behavior: contain; }
+    dialog.is-dragging { transition: none; user-select: none; }
     /* A grabber, so it reads as a sheet */
     dialog::before { content: ""; display: block; width: 2.25rem; height: 0.3125rem; margin: -0.5rem auto 1rem; border-radius: 99px; background: var(--line); }
   }
+
+  /* Compact title bar: fades and settles in once the large title has scrolled away */
+  .title-bar { opacity: 0; transform: translateY(-0.5rem); transition: opacity 200ms ease-out, transform 450ms var(--ease-spring); }
+  .title-bar.is-shown { opacity: 1; transform: none; }
 
   /* Frosted-glass layer for floating chrome; content scrolls underneath */
   .glass { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border-color: var(--glass-edge); }
