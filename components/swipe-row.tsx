@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CircleX, Phone, ReceiptText } from "lucide-react";
+import { ArrowRight, CircleX, Phone, ReceiptText, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -16,6 +16,8 @@ type Props = {
   next?: string;
   /** Show a Cancel action. It presses the row's hidden cancel button, which asks first. */
   cancel?: boolean;
+  /** Show a Delete action. It presses the row's hidden delete button, which asks first. */
+  remove?: boolean;
   className?: string;
 };
 
@@ -25,7 +27,7 @@ type Props = {
  * flicks are projected forward, and it rubber-bands where there is nothing to reveal.
  * Vertical drags are left to the page so scrolling is never blocked.
  */
-export function SwipeRow({ children, phone, billHref, next, cancel, className = "" }: Props) {
+export function SwipeRow({ children, phone, billHref, next, cancel, remove, className = "" }: Props) {
   const row = useRef<HTMLLIElement>(null);
   const card = useRef<HTMLDivElement>(null);
 
@@ -34,7 +36,7 @@ export function SwipeRow({ children, phone, billHref, next, cancel, className = 
     let id = -1, sx = 0, sy = 0, base = 0, x = 0, axis: "" | "x" | "y" = "";
     let trail: { x: number; t: number }[] = [], armed = false, moved = false, swallow = false;
     const leftMax = ACTION * 2;                 // Call + Bill
-    const rightMax = ACTION * ((next ? 1 : 0) + (cancel ? 1 : 0)); // Cancel + Next step
+    const rightMax = ACTION * ((next ? 1 : 0) + (cancel ? 1 : 0) + (remove ? 1 : 0)); // Delete + Cancel + Next step
 
     const settle = (to: number) => {
       el.classList.remove("is-dragging");
@@ -70,7 +72,8 @@ export function SwipeRow({ children, phone, billHref, next, cancel, className = 
       let to = base + dx;
       const width = el.offsetWidth;
       if (to > leftMax) to = leftMax + rubberband(to - leftMax, width);
-      if (to < -rightMax) to = rightMax ? to : -rubberband(-to, width);
+      // Past the actions: free travel toward the long-swipe step, otherwise soft resistance
+      if (to < -rightMax) to = next ? to : -rightMax - rubberband(-to - rightMax, width);
       // Past 60% of the card the next step is armed: the action stretches to show it
       const nowArmed = !!next && to < -width * 0.6;
       if (nowArmed !== armed) { armed = nowArmed; li.dataset.armed = armed ? "true" : ""; if (armed) navigator.vibrate?.(8); }
@@ -94,7 +97,7 @@ export function SwipeRow({ children, phone, billHref, next, cancel, className = 
       li.dataset.armed = "";
       if (e.type === "pointerup" && next && (armed || end < -width * 0.75)) return commitNext();
       // Snap to the resting point nearest where the flick was heading
-      const points = [0, leftMax, ...(next ? [-rightMax] : [])];
+      const points = [0, leftMax, ...(rightMax ? [-rightMax] : [])];
       settle(points.reduce((p, c) => (Math.abs(c - end) < Math.abs(p - end) ? c : p), 0));
     };
     // A swipe is not a tap: keep the card's link from opening after a drag
@@ -118,7 +121,7 @@ export function SwipeRow({ children, phone, billHref, next, cancel, className = 
       el.removeEventListener("click", click, true);
       document.removeEventListener("pointerdown", outside, true);
     };
-  }, [next, cancel]);
+  }, [next, cancel, remove]);
 
   const press = (which: string) => {
     (row.current?.querySelector(`[data-${which}] button`) as HTMLButtonElement | null)?.click();
@@ -131,8 +134,13 @@ export function SwipeRow({ children, phone, billHref, next, cancel, className = 
         <a href={`tel:${phone}`} tabIndex={-1} className="swipe-action bg-brand text-on-brand"><Phone className="size-5" />Call</a>
         <Link href={billHref} tabIndex={-1} className="swipe-action bg-sun text-on-sun"><ReceiptText className="size-5" />Bill</Link>
       </div>
-      {(next || cancel) && (
-        <div className="swipe-actions swipe-trail" aria-hidden="true" style={{ "--actions": (next ? 1 : 0) + (cancel ? 1 : 0) } as React.CSSProperties}>
+      {(next || cancel || remove) && (
+        <div className="swipe-actions swipe-trail" aria-hidden="true" style={{ "--actions": (next ? 1 : 0) + (cancel ? 1 : 0) + (remove ? 1 : 0) } as React.CSSProperties}>
+          {remove && (
+            <button type="button" tabIndex={-1} className="swipe-action swipe-cancel bg-bad text-white" onClick={() => press("delete")}>
+              <Trash2 className="size-5" />Delete
+            </button>
+          )}
           {cancel && (
             <button type="button" tabIndex={-1} className="swipe-action swipe-cancel bg-bad text-white" onClick={() => press("cancel")}>
               <CircleX className="size-5" />Cancel

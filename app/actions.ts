@@ -212,3 +212,10 @@ export async function forgetTestParcel(_: Result, f: FormData): Promise<Result> 
   if (!c || c.test) return { error: "Pick & Drop is still on the test server. Add your live API key first, then try again." };
   return save((d) => d.rpc("forget_test_shipment", { p_order: text(f, "order") }));
 }
+
+/** Deletes an order for good, with its money entries. From the order page it then goes back to the list. */
+export async function deleteOrder(_: Result, f: FormData): Promise<Result> {
+  const r = await save((d) => d.rpc("delete_order", { p_order: text(f, "order") }));
+  if (r.ok && f.get("back")) redirect("/orders");
+  return r;
+}

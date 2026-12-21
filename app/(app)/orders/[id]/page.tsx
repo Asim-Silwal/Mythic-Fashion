@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { advanceOrder, closeOrder, editContact, forgetTestParcel, sendToPnd, undoStep } from "@/app/actions";
+import { advanceOrder, closeOrder, deleteOrder, editContact, forgetTestParcel, sendToPnd, undoStep } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
 import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, Printer, StickyNote, Truck } from "lucide-react";
@@ -48,6 +48,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const canSend = !!pnd && !parcel && canCancel;
   const sameServer = !!parcel && !!pnd && parcel.test_server === pnd.test;
   // A test parcel on a real order: once the live key is in, offer to book it for real
+  const withdrawn = o.covered > 0;
+  const liveParcel = !!parcel && !parcel.test_server && !closed;
   const rebook = !!parcel && parcel.test_server && !!pnd && !pnd.test && canCancel;
   // Start loading the branch list now so the first area search is quick
   if (canSend) pndBranches().catch(() => {});
@@ -215,6 +217,21 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           {!cod && <Rupees label={`Refund if ${canCancel ? "cancelled" : "returned"} (Rs)`} name="refund" defaultValue={o.bill_total} required hint="The amount you send back to the customer." />}
         </ActionForm>
       )}
+
+      <section className="card space-y-3" aria-labelledby="delete-title">
+        <h2 id="delete-title">Delete order</h2>
+        {withdrawn ? (
+          <p className="text-sm text-soft">This order is part of a withdrawal, so it can&rsquo;t be deleted. Undo that withdrawal on the <Link className="link" href="/withdrawals">Withdrawals page</Link> first.</p>
+        ) : liveParcel ? (
+          <p className="text-sm text-soft">This order has a real Pick &amp; Drop parcel. Cancel the order first (that cancels the parcel too), then delete it.</p>
+        ) : (
+          <>
+            <p className="text-sm text-soft">For sample or mistaken orders. Removes it and all its money entries, as if it never happened. To keep a record, cancel it instead.</p>
+            <ActionForm action={deleteOrder} hidden={{ order: o.id, back: "1" }} submit="Delete order" busy="Deleting…" submitClass="btn-bad w-full" className="space-y-2"
+              confirm={{ title: `Delete ${orderNo(o.order_no)} for good?`, body: `${orderNo(o.order_no)} for ${o.customer_name} is removed for good, with its items, history and every money entry it made. Balances and the Dashboard will read as if it never happened. This cannot be undone.`, yes: "Delete" }} />
+          </>
+        )}
+      </section>
       </div>
       </div>
     </div>

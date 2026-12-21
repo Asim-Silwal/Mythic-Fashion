@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { advanceOrder, closeOrder } from "@/app/actions";
+import { advanceOrder, closeOrder, deleteOrder } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Package, Plus, Search, X } from "lucide-react";
 import { MiniProgress } from "@/components/progress";
@@ -59,13 +59,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
       {orders.length === 0 && (
         <Empty icon={Package}>{state || q || day ? "No orders match." : "No orders yet. Tap New order to add your first one."}</Empty>
       )}
-      {orders.length > 0 && <p className="text-sm text-soft md:hidden">Swipe a card left to move it on or cancel it, or right to call or see the bill.</p>}
+      {orders.length > 0 && <p className="text-sm text-soft md:hidden">Swipe a card left to move it on, cancel or delete it, or right to call or see the bill.</p>}
       <ul className="grid gap-3 lg:grid-cols-2">
         {orders.map((o) => {
           const next = nextState(o.state), cod = o.payment_type === "cod";
           const canCancel = ["processing", "packed", "delivery_processed"].includes(o.state);
+          const canDelete = (o.state === "cancelled" || o.state === "returned") && o.covered === 0;
           return (
-            <SwipeRow key={o.id} phone={o.phone} billHref={`/bill/${o.id}`} next={next ? STATE_LABEL[next] : undefined} cancel={canCancel}>
+            <SwipeRow key={o.id} phone={o.phone} billHref={`/bill/${o.id}`} next={next ? STATE_LABEL[next] : undefined} cancel={canCancel} remove={canDelete}>
               <Link href={`/orders/${o.id}`} className="press block flex-1 rounded-2xl p-4">
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0"><span className="block truncate text-lg font-bold leading-tight">{o.customer_name}</span><span className="mt-0.5 block text-sm text-soft">{orderNo(o.order_no)}, {showDay(dayOf(o.created_at))}</span></span>
@@ -87,6 +88,12 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                       body: `${cod ? `${rs(o.bill_total)} is removed from Pick & Drop.` : `The full ${rs(o.bill_total)} is refunded from My Bank. For a smaller refund, cancel from the order page.`} If the parcel was sent to Pick & Drop, it is cancelled there too. The order stays under Cancelled.`,
                       yes: "Cancel order",
                     }} />
+                </div>
+              )}
+              {canDelete && (
+                <div data-delete className="swipe-cancel-form">
+                  <ActionForm action={deleteOrder} hidden={{ order: o.id }} className="px-3 has-[[role=alert]]:pb-3" submit="Delete order"
+                    confirm={{ title: `Delete ${orderNo(o.order_no)} for good?`, body: `${orderNo(o.order_no)} for ${o.customer_name} is removed for good, with its items, history and every money entry it made. Balances and the Dashboard will read as if it never happened. This cannot be undone.`, yes: "Delete" }} />
                 </div>
               )}
             </SwipeRow>

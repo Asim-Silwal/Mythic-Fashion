@@ -255,3 +255,23 @@ test("a test-server parcel can be dropped to book it for real; a live parcel can
   assert.deepEqual(await s.bal(), before);
   await assert.rejects(s.db.query("select forget_test_shipment($1)", [b]));
 });
+
+test("delete order: removes it and its money; refuses withdrawn or live-parcel orders", async () => {
+  const s = await setup();
+  const start = await s.bal();
+  const prepaid = await s.order({ pay: "prepaid" });
+  await s.next(prepaid, 2);
+  await s.db.query("select delete_order($1)", [prepaid]);
+  assert.equal(await s.get(prepaid), undefined);
+  assert.deepEqual(await s.bal(), start);
+  assert.equal((await s.db.query("select count(*)::int n from ledger_entries where order_id=$1", [prepaid])).rows[0].n, 0);
+
+  const live = await s.order();
+  await s.db.query("select record_pnd_shipment($1,'LIVE-9','ME-9','','B','A',100,false)", [live]);
+  await assert.rejects(s.db.query("select delete_order($1)", [live]), /Cancel the order first/);
+
+  const done = await s.order();
+  await s.next(done, 5);
+  await s.withdraw(699, 0, [done]);
+  await assert.rejects(s.db.query("select delete_order($1)", [done]), /withdrawal/);
+});
