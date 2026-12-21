@@ -191,4 +191,12 @@
 }
 @media (prefers-reduced-transparency: reduce) { .liquid-glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } .liquid-sun { background: var(--sun); } .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-contrast: more) { .liquid-glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--ink); } .liquid-sun { background: var(--sun); } .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ink); } }
-@media print { @page { margin: 14mm; } body { background: white; } }
+/* Bill: one A5 sheet (148 × 210 mm) */
+.a5-sheet { width: 100%; max-width: 148mm; aspect-ratio: 148 / 210; color: #000; font-family: var(--font-display), ui-serif, Georgia, serif; }
+.label-frame { border: 2.5px dashed #000; border-radius: 3mm; }
+@media print {
+  @page { size: A5 portrait; margin: 8mm; }
+  body { background: white; }
+  .a5-sheet { max-width: none; aspect-ratio: auto; min-height: calc(210mm - 16mm); break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

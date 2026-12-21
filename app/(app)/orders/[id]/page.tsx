@@ -176,7 +176,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
           <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
         </dl>
-        <Link href={`/bill/${o.id}`} className="btn-plain mt-4 w-full"><Printer className="size-5" aria-hidden="true" />Print or save bill</Link>
+        <Link href={`/bill/${o.id}`} className="btn-plain mt-4 w-full"><Printer className="size-5" aria-hidden="true" />Print bill</Link>
       </section>
       </div>
 

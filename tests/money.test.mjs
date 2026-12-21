@@ -325,3 +325,17 @@ test("delivered notice: claimed once per parcel, only for delivered real parcels
   await s.db.query("select pnd_forget_push($1,'https://push.example/1')", [key]);
   await assert.rejects(s.db.query("select * from push_subscriptions"));
 });
+
+test("customers are remembered from orders and kept after an order is deleted", async () => {
+  const s = await setup();
+  const a = await s.order();
+  await s.order();
+  await s.db.query("update orders set phone='+977-98', address='Sanepa' where id=$1", [a]);
+  let c = (await s.db.query("select name, phone, address, orders from customers")).rows;
+  assert.equal(c.length, 1);
+  assert.deepEqual(c[0], { name: "Sita", phone: "+977-98", address: "Sanepa", orders: 2 });
+  await s.db.query("select close_order($1,'cancelled',0)", [a]);
+  await s.db.query("select delete_order($1)", [a]);
+  c = (await s.db.query("select orders from customers")).rows;
+  assert.equal(c.length, 1);
+});

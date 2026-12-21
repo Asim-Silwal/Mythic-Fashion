@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { saveShop, setBalance, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ThemePicker } from "@/components/theme";
@@ -13,8 +14,9 @@ export const metadata = { title: "Settings" };
 
 export default async function Settings() {
   const d = await db();
-  const [shop, balances] = await Promise.all([
+  const [shop, customers, balances] = await Promise.all([
     load<Business>(d.from("businesses").select("*").single()),
+    d.from("customers").select("id", { count: "exact", head: true }).then((r) => r.count ?? 0),
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
   ]);
   return (
@@ -29,6 +31,11 @@ export default async function Settings() {
           <Field label="Phone" name="phone" type="tel" defaultValue={shop.phone} />
           <Field label="Address" name="address" defaultValue={shop.address} />
         </ActionForm>
+      </section>
+      <section className="card space-y-3" aria-labelledby="customers-title">
+        <h2 id="customers-title">Customers</h2>
+        <p className="text-soft">{customers === 1 ? "1 customer" : `${customers} customers`} saved from your orders: name, phone and location. Kept even if you delete an order. Use it for offers and promotions.</p>
+        <a href="/api/customers" download className="btn-plain w-full"><Download className="size-5" aria-hidden="true" />Download customer list</a>
       </section>
       <NotificationsCard />
       {pndConfig() && (

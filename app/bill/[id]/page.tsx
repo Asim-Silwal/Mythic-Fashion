@@ -12,12 +12,13 @@ async function getBill(props: Props) {
   const { id } = await props.params;
   if (!UUID.test(id)) notFound();
   const d = await db();
-  const [o, shop] = await Promise.all([
+  const [o, shop, parcel] = await Promise.all([
     load<Order | null>(d.from("order_summary").select("*").eq("id", id).maybeSingle()),
     load<Business>(d.from("businesses").select("*").single()),
+    load<{ pnd_order_id: string; test_server: boolean } | null>(d.from("pnd_shipments").select("pnd_order_id, test_server").eq("order_id", id).maybeSingle()),
   ]);
   if (!o) notFound();
-  return { o, shop };
+  return { o, shop, parcel: parcel && !parcel.test_server ? parcel.pnd_order_id : null };
 }
 
 // The page title becomes the PDF file name
@@ -26,66 +27,53 @@ export async function generateMetadata(props: Props) {
   return { title: { absolute: `Bill ${orderNo(o.order_no)}` } };
 }
 
-function status(o: Order) {
-  if (o.state === "cancelled") return "Cancelled";
-  if (o.state === "returned") return "Returned";
-  if (o.payment_type === "prepaid") return "Paid by bank transfer";
-  return o.delivered_at ? "Paid, cash on delivery" : "Not paid yet, cash on delivery";
+function Person({ title, name, place, phone }: { title: string; name: string; place: string; phone: string }) {
+  return (
+    <div className="min-w-0">
+      <h2 className="text-[11pt] font-bold uppercase tracking-[0.08em]">{title}</h2>
+      <dl className="mt-2 space-y-1 text-[10.5pt] leading-snug">
+        <div className="flex gap-1.5"><dt className="shrink-0 font-bold">Name:</dt><dd className="min-w-0 break-words">{name || "—"}</dd></div>
+        <div className="flex gap-1.5"><dt className="shrink-0 font-bold">Location:</dt><dd className="min-w-0 break-words">{place || "—"}</dd></div>
+        <div className="flex gap-1.5"><dt className="shrink-0 font-bold">Phone:</dt><dd className="min-w-0 break-words tabular-nums">{phone || "—"}</dd></div>
+      </dl>
+    </div>
+  );
 }
 
 export default async function Bill(props: Props) {
-  const { o, shop } = await getBill(props);
-  const due = o.payment_type === "cod" && !o.delivered_at && !o.closed_at;
+  const { o, shop, parcel } = await getBill(props);
+  const cod = o.payment_type === "cod";
+  const due = cod && !o.delivered_at && !o.closed_at;
   return (
-    <main data-theme="light" className="min-h-dvh bg-paper text-ink print:bg-white"><div className="mx-auto max-w-xl p-4 print:max-w-none print:p-0">
-      <div className="mb-4 grid grid-cols-2 gap-3 print:hidden">
-        <Link href={`/orders/${o.id}`} className="btn-plain">Back to order</Link>
-        <PrintButton />
+    <main data-theme="light" className="min-h-dvh bg-paper text-black print:bg-white">
+      <div className="mx-auto max-w-[148mm] p-4 print:max-w-none print:p-0">
+        <div className="mb-4 grid grid-cols-2 gap-3 print:hidden">
+          <Link href={`/orders/${o.id}`} className="btn-plain">Back to order</Link>
+          <PrintButton />
+        </div>
+        <p className="mb-3 text-center text-sm text-soft print:hidden">Prints on A5 paper. In the print window, choose A5 if it isn&rsquo;t picked already.</p>
+
+        {/* One A5 sheet with the parcel label at the top. Black and white only. */}
+        <article className="a5-sheet mx-auto flex flex-col bg-white p-[7mm] shadow-sm print:p-0 print:shadow-none">
+          <section className="label-frame px-[6mm] pb-[5mm] pt-[5mm]">
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-[9pt] font-bold tabular-nums">{orderNo(o.order_no)}<br /><span className="font-normal">{showDay(dayOf(o.created_at))}</span></p>
+              <img src="/brand/logo-black.png" width={640} height={406} className="h-auto w-[30mm]" alt={shop.name} />
+              <p className="text-right text-[9pt] font-bold tabular-nums">{parcel ? <>Parcel<br /><span className="font-normal">{parcel}</span></> : null}</p>
+            </div>
+            <div className="mt-[5mm] grid grid-cols-2 gap-[6mm]">
+              <Person title="Delivered by" name={shop.name} place={shop.address} phone={shop.phone} />
+              <Person title="Received by" name={o.customer_name} place={o.address} phone={o.phone} />
+            </div>
+            <p className="mt-[5mm] border-y-2 border-black py-[2.5mm] text-center text-[13pt] font-bold">
+              {o.state === "cancelled" || o.state === "returned" ? o.state === "cancelled" ? "CANCELLED" : "RETURNED"
+                : due ? <>CASH ON DELIVERY: {rs(o.bill_total)}</> : cod ? "PAID, CASH ON DELIVERY" : "PAID: NOTHING TO COLLECT"}
+            </p>
+            <p className="mt-[4mm] text-center text-[10.5pt] font-bold uppercase leading-relaxed tracking-[0.06em]">Thank you for shopping with us<br />Please leave us your review after use</p>
+          </section>
+
+        </article>
       </div>
-      <article className="rounded-3xl border border-line bg-card p-6 print:border-0 print:p-0">
-        <header className="flex items-start justify-between gap-6 border-b border-line pb-5">
-          <div>
-            <p className="flex items-center gap-2.5 font-display text-xl font-bold leading-tight"><img src="/brand/logo-black.png" width={640} height={406} className="h-auto w-16 shrink-0" alt="" />{shop.name}</p>
-            {shop.address && <p className="mt-2 text-sm">{shop.address}</p>}
-            {shop.phone && <p className="text-sm">{shop.phone}</p>}
-          </div>
-          <div className="text-right">
-            <h1 className="text-xl">Bill</h1>
-            <p className="whitespace-nowrap text-sm">{orderNo(o.order_no)}</p>
-            <p className="whitespace-nowrap text-sm">{showDay(dayOf(o.created_at))}</p>
-          </div>
-        </header>
-        <section className="py-4">
-          <p className="text-sm text-soft">Bill to</p>
-          <p className="font-semibold">{o.customer_name}</p>
-          {o.phone && <p>{o.phone}</p>}
-          {o.address && <p>{o.address}</p>}
-        </section>
-        <table className="w-full text-left">
-          <thead><tr className="border-b border-line text-sm text-soft">
-            <th className="py-2 font-medium">Item</th><th className="px-2 py-2 text-right font-medium">Qty</th>
-            <th className="px-2 py-2 text-right font-medium">Price</th><th className="py-2 text-right font-medium">Amount</th>
-          </tr></thead>
-          <tbody>
-            {o.items.map((i, n) => (
-              <tr key={n} className="border-b border-line align-top">
-                <td className="py-2">{i.name}</td>
-                <td className="px-2 py-2 text-right tabular-nums">{i.quantity}</td>
-                <td className="money px-2 py-2 text-right">{rs(i.price)}</td>
-                <td className="money py-2 text-right">{rs(i.price * i.quantity)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr><td colSpan={3} className="pt-3">Subtotal</td><td className="money pt-3 text-right">{rs(o.items_total)}</td></tr>
-            {o.discount > 0 && <tr><td colSpan={3} className="pt-1">Discount</td><td className="money pt-1 text-right">{rs(-o.discount)}</td></tr>}
-            <tr><td colSpan={3} className="pt-1">Delivery charge</td><td className="money pt-1 text-right">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</td></tr>
-            <tr className="text-lg font-bold"><td colSpan={3} className="py-2">Total</td><td className="money py-2 text-right">{rs(o.bill_total)}</td></tr>
-          </tfoot>
-        </table>
-        <p className="mt-4 rounded-xl border border-line bg-brand-soft px-4 py-3 font-semibold text-brand-ink">{status(o)}{due && `: pay ${rs(o.bill_total)} to the rider`}</p>
-        <p className="mt-6 text-center text-sm text-soft">Thank you for your order.</p>
-      </article>
-    </div></main>
+    </main>
   );
 }
