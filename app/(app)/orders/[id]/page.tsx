@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { advanceOrder, closeOrder, deleteOrder, editContact, forgetTestParcel, sendToPnd, undoStep } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
-import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, Printer, StickyNote, Truck } from "lucide-react";
+import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, StickyNote, Truck } from "lucide-react";
 import { pndBranches, pndConfig, pndDetails, pndPhone, type PndDetails } from "@/lib/pnd";
 import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
 import { TitleBar } from "@/components/title-bar";
 import { RefreshNow } from "@/components/refresh-now";
+import { PrintBillLink } from "@/components/print-button";
 import { ShareTracking } from "@/components/share-tracking";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
@@ -176,7 +177,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
           <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
         </dl>
-        <Link href={`/bill/${o.id}`} className="btn-plain mt-4 w-full"><Printer className="size-5" aria-hidden="true" />Print bill</Link>
+        <PrintBillLink id={o.id} name={`Label ${orderNo(o.order_no)}`} className="btn-plain mt-4 w-full" />
       </section>
       </div>
 
