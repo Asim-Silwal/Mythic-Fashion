@@ -145,6 +145,10 @@
   .tab-dock::before { content: ""; position: absolute; inset: -1.5rem 0 0; z-index: -1; pointer-events: none;
     background: linear-gradient(to top, var(--paper) 30%, transparent); opacity: 0.85; }
 
+  /* Branch picker: a tall sheet whose list scrolls (other sheets are dragged instead) */
+  .area-picker { height: min(44rem, calc(100dvh - 4rem)); overflow: hidden; }
+  @media (max-width: 767px) { .area-picker { height: calc(100dvh - 3rem); max-height: none; touch-action: pan-y; } }
+
   /* Swipe actions on cards: the card slides on a spring and reveals coloured actions behind it */
   .swipe-row { isolation: isolate; border-radius: 1rem; overflow: clip; overflow-clip-margin: 0.75rem; }
   .swipe-card { position: relative; touch-action: pan-y; transition: transform 450ms var(--ease-spring); }

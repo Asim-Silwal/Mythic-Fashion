@@ -1,7 +1,7 @@
 // Pick & Drop API. Runs on the server only: the key and secret never reach the browser.
 // Docs: https://pickndrop.apidog.io
 
-type Branch = { name: string; area: string[] };
+export type Branch = { name: string; area: string[]; municipality: string; district: string };
 export type PndDetails = { status: string; delivery_amount: number; cod_amount: number; status_logs: { timestamp: string; status: string }[] };
 
 export function pndConfig() {
@@ -33,7 +33,8 @@ async function call(path: string, init: { method?: string; body?: unknown; whole
   const body = json?.message && typeof json.message === "object" ? json.message : json?.data ?? json;
   if (res.status === 401 || res.status === 403) throw new PndError("Pick & Drop did not accept the API key. Check it in the app settings file.");
   if (!res.ok || body?.status !== "success") {
-    const msg = typeof body?.message === "string" ? body.message : "";
+    let msg = typeof body?.message === "string" ? body.message : "";
+    if (/no delivery rate found/i.test(msg)) msg = `No delivery rate found for the given branches.${c.test ? " The test server has prices for only some branches; your live account should have this one." : " Try a nearby branch, or check this branch in your Pick & Drop dashboard."}`;
     throw new PndError(msg ? `Pick & Drop says: ${msg}` : "Pick & Drop could not do that. Try again in a moment.");
   }
   return init.whole ? body : body.data;
@@ -46,7 +47,8 @@ export async function pndBranches(): Promise<Branch[]> {
   if (cache && Date.now() - cache.at < 12 * 3600_000) return cache.list;
   const data = await call("/api/method/logi360.api.get_branches");
   const list = (data?.branches ?? []).filter((b: { status: string }) => b.status === "Active")
-    .map((b: Branch) => ({ name: b.name, area: b.area ?? [] }));
+    .map((b: Branch) => ({ name: b.name, area: b.area ?? [], municipality: b.municipality ?? "", district: b.district ?? "" }))
+    .sort((a: Branch, b: Branch) => a.name.localeCompare(b.name));
   cache = { at: Date.now(), list };
   return list;
 }
