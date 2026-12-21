@@ -12,6 +12,9 @@
   --p1: #86bda4; --p2: #5fa385; --p3: #3a7f63; --p4: #1d5a45; --p5: #f0a400; --p6: #ffc95c; --p-dark: #14211b; --p-light: #ffffff;
   --shadow: 0 1px 2px rgb(20 33 27 / 0.05), 0 8px 24px -16px rgb(20 33 27 / 0.18);
   --glass: rgb(255 255 255 / 0.72); --glass-edge: rgb(20 33 27 / 0.08);
+  --lg-fill: rgb(255 255 255 / 0.55); --lg-rim: rgb(255 255 255 / 0.85); --lg-shade: rgb(20 33 27 / 0.1);
+  --lg-shadow: 0 10px 30px -8px rgb(20 33 27 / 0.28), 0 2px 6px rgb(20 33 27 / 0.08);
+  --lens: rgb(18 57 44 / 0.1);
   --sheet-shadow: 0 -1px 0 rgb(20 33 27 / 0.04), 0 24px 64px -12px rgb(20 33 27 / 0.35);
 }
 [data-theme="dark"] {
@@ -25,6 +28,9 @@
   --p1: #c4e6d5; --p2: #93cbb0; --p3: #3f8468; --p4: #2b6650; --p5: #c98b06; --p6: #ffcf6b; --p-dark: #0d2018; --p-light: #ffffff;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
   --glass: rgb(21 31 27 / 0.72); --glass-edge: rgb(255 255 255 / 0.07);
+  --lg-fill: rgb(30 44 38 / 0.5); --lg-rim: rgb(255 255 255 / 0.22); --lg-shade: rgb(0 0 0 / 0.35);
+  --lg-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --lens: rgb(207 234 219 / 0.14);
   --sheet-shadow: 0 24px 64px -12px rgb(0 0 0 / 0.6);
 }
 
@@ -116,6 +122,49 @@
   /* Frosted-glass layer for floating chrome; content scrolls underneath */
   .glass { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border-color: var(--glass-edge); }
 
+  /* Liquid glass: a floating, lens-like material. Strong blur, a bright rim where light
+     catches the top edge, a darker lower edge, and a soft shadow that lifts it off the page. */
+  .liquid-glass {
+    background: var(--lg-fill);
+    -webkit-backdrop-filter: blur(16px) saturate(190%) brightness(1.04);
+    backdrop-filter: blur(16px) saturate(190%) brightness(1.04);
+    box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-shade), inset 0 0 0 1px rgb(255 255 255 / 0.12), var(--lg-shadow);
+  }
+  .liquid-sun { background: rgb(255 183 27 / 0.88); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 -1px 0 rgb(122 74 0 / 0.25), 0 10px 30px -8px rgb(122 74 0 / 0.45); }
+  /* The lens under the current tab slides to the next one on a spring */
+  .tab-lens {
+    position: absolute; inset-block: 0.25rem; left: 0.25rem; width: calc((100% - 0.5rem) / 4);
+    border-radius: 9999px; background: var(--lens);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+    transform: translateX(calc(var(--tab) * 100%));
+    transition: transform 450ms var(--ease-spring);
+  }
+  .tab-item { transition: transform 450ms var(--ease-spring), color 160ms; }
+  .tab-item:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: ease-out; }
+  /* Content fades softly under the floating bar instead of meeting a hard edge */
+  .tab-dock::before { content: ""; position: absolute; inset: -1.5rem 0 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(to top, var(--paper) 30%, transparent); opacity: 0.85; }
+
+  /* Swipe actions on cards: the card slides on a spring and reveals coloured actions behind it */
+  .swipe-row { isolation: isolate; border-radius: 1rem; overflow: clip; overflow-clip-margin: 0.75rem; }
+  .swipe-card { position: relative; touch-action: pan-y; transition: transform 450ms var(--ease-spring); }
+  .swipe-card.is-dragging { transition: none; user-select: none; }
+  .swipe-actions { position: absolute; inset-block: 0; z-index: -1; display: flex; overflow: hidden; border-radius: 1rem; visibility: hidden; }
+  .swipe-row[data-open="true"] .swipe-actions, .swipe-row:has(.is-dragging) .swipe-actions { visibility: visible; }
+  .swipe-lead { left: 0; }
+  .swipe-trail { right: 0; width: max(calc(88px * var(--actions, 1)), var(--reveal, 0px)); justify-content: flex-end; }
+  .swipe-row[data-open="true"] .swipe-trail { width: calc(88px * var(--actions, 1)); }
+  .swipe-action { display: flex; width: 88px; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.8125rem; font-weight: 600; }
+  .swipe-trail .swipe-action { flex: none; }
+  /* The cancel form lives in the card only for its sheet and any error; its own button is reached by swiping */
+  .swipe-cancel-form > form > button { display: none; }
+  .swipe-trail .swipe-next { flex: 1 1 88px; min-width: 88px; transition: padding 300ms var(--ease-spring); }
+  .swipe-trail .swipe-cancel { width: 88px; }
+  /* Armed for the long swipe: Next fills the whole space */
+  .swipe-row[data-armed="true"] .swipe-cancel { width: 0; overflow: hidden; }
+  /* Armed for a long swipe: the label rides with the card's edge */
+  .swipe-row[data-armed="true"] .swipe-next { align-items: flex-start; padding-left: 1.25rem; }
+
   /* Expanding sections open and close smoothly instead of jumping */
   details::details-content { block-size: 0; overflow-y: clip; transition: block-size 450ms var(--ease-spring), content-visibility 450ms allow-discrete; }
   details[open]::details-content { block-size: auto; }
@@ -136,6 +185,6 @@
   @starting-style { dialog[open] { opacity: 0; } }
   details::details-content { transition: none !important; }
 }
-@media (prefers-reduced-transparency: reduce) { .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@media (prefers-contrast: more) { .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ink); } }
+@media (prefers-reduced-transparency: reduce) { .liquid-glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } .liquid-sun { background: var(--sun); } .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-contrast: more) { .liquid-glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--ink); } .liquid-sun { background: var(--sun); } .glass { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ink); } }
 @media print { @page { margin: 14mm; } body { background: white; } }

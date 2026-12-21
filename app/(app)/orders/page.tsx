@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { advanceOrder } from "@/app/actions";
+import { advanceOrder, closeOrder } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Package, Plus, Search, X } from "lucide-react";
 import { MiniProgress } from "@/components/progress";
+import { SwipeRow } from "@/components/swipe-row";
 import { Empty, Head, STATE_ICON, StateTag } from "@/components/ui";
 import { dayOf, orderNo, rs, showDay } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
@@ -58,11 +59,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
       {orders.length === 0 && (
         <Empty icon={Package}>{state || q || day ? "No orders match." : "No orders yet. Tap New order to add your first one."}</Empty>
       )}
+      {orders.length > 0 && <p className="text-sm text-soft md:hidden">Swipe a card left to move it on or cancel it, or right to call or see the bill.</p>}
       <ul className="grid gap-3 lg:grid-cols-2">
         {orders.map((o) => {
           const next = nextState(o.state), cod = o.payment_type === "cod";
+          const canCancel = ["processing", "packed", "delivery_processed"].includes(o.state);
           return (
-            <li key={o.id} className="card flex flex-col p-0 md:p-0">
+            <SwipeRow key={o.id} phone={o.phone} billHref={`/bill/${o.id}`} next={next ? STATE_LABEL[next] : undefined} cancel={canCancel}>
               <Link href={`/orders/${o.id}`} className="press block flex-1 rounded-2xl p-4">
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0"><span className="block truncate text-lg font-bold leading-tight">{o.customer_name}</span><span className="mt-0.5 block text-sm text-soft">{orderNo(o.order_no)}, {showDay(dayOf(o.created_at))}</span></span>
@@ -73,10 +76,20 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                 <MiniProgress state={o.state} cod={cod} />
               </Link>
               {next ? (
-                <ActionForm action={advanceOrder} hidden={{ order: o.id, from: o.state }} className="space-y-2 px-3 pb-3"
-                  submit={`Next: ${STATE_LABEL[next]}`} submitClass="btn w-full bg-brand-soft text-brand-ink hover:opacity-85" />
+                <div data-next-step><ActionForm action={advanceOrder} hidden={{ order: o.id, from: o.state }} className="space-y-2 px-3 pb-3"
+                  submit={`Next: ${STATE_LABEL[next]}`} submitClass="btn w-full bg-brand-soft text-brand-ink hover:opacity-85" /></div>
               ) : o.state === "completed" && <div className="px-3 pb-3"><Link href="/withdrawals" className="btn w-full bg-sun-soft text-sun-ink hover:opacity-85">Withdraw {rs(o.remaining)}</Link></div>}
-            </li>
+              {canCancel && (
+                <div data-cancel className="swipe-cancel-form">
+                  <ActionForm action={closeOrder} hidden={{ order: o.id, to: "cancelled", ...(cod ? {} : { refund: String(o.bill_total) }) }} className="px-3 has-[[role=alert]]:pb-3" submit="Cancel order"
+                    confirm={{
+                      title: `Cancel ${orderNo(o.order_no)} for ${o.customer_name}?`,
+                      body: `${cod ? `${rs(o.bill_total)} is removed from Pick & Drop.` : `The full ${rs(o.bill_total)} is refunded from My Bank. For a smaller refund, cancel from the order page.`} If the parcel was sent to Pick & Drop, it is cancelled there too. The order stays under Cancelled.`,
+                      yes: "Cancel order",
+                    }} />
+                </div>
+              )}
+            </SwipeRow>
           );
         })}
       </ul>

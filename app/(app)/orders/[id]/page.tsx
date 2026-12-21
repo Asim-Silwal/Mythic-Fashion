@@ -5,9 +5,11 @@ import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
 import { CalendarClock, ChevronLeft, ExternalLink, MapPin, Pencil, Phone, Printer, StickyNote, Truck } from "lucide-react";
 import { pndBranches, pndConfig, pndDetails, pndPhone, type PndDetails } from "@/lib/pnd";
+import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
 import { TitleBar } from "@/components/title-bar";
+import { ShareTracking } from "@/components/share-tracking";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import { nextState, STATE_LABEL, type Order, type OrderState } from "@/lib/types";
@@ -26,11 +28,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     load<Order | null>(d.from("order_summary").select("*").eq("id", id).maybeSingle()),
     load<History[]>(d.from("order_state_history").select("*").eq("order_id", id).order("id")),
     load<Parcel | null>(d.from("pnd_shipments").select("*").eq("order_id", id).maybeSingle()),
-    load<{ pnd_branch: string; pnd_area: string } | null>(d.from("orders").select("pnd_branch, pnd_area").eq("id", id).maybeSingle()),
+    load<{ pnd_branch: string; pnd_area: string; track_token: string } | null>(d.from("orders").select("pnd_branch, pnd_area, track_token").eq("id", id).maybeSingle()),
   ]);
   if (!o) notFound();
-  // Live status from Pick & Drop; the page still works if it does not answer
-  const live: PndDetails | null | "failed" = parcel ? await pndDetails(parcel.reference).catch(() => "failed" as const) : null;
 
   const cod = o.payment_type === "cod";
   const next = nextState(o.state);
@@ -66,6 +66,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       {!closed && (
         <section className="card space-y-5" aria-label="Progress">
           <Tracker state={o.state} cod={cod} times={times} />
+          {saved?.track_token && <ShareTracking token={saved.track_token} orderLabel={orderNo(o.order_no)} />}
           {cod && o.delivered_at && (o.state === "delivered" || o.state === "completed") && (
             <p className="flex items-center gap-2.5 rounded-xl bg-sun-soft px-3.5 py-3 text-sun-ink"><CalendarClock className="size-5 shrink-0" aria-hidden="true" />Usually withdrawable from {showDay(addDays(dayOf(o.delivered_at), 3))}</p>
           )}
@@ -82,17 +83,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
           <dl className="mt-2">
             <Row label="Parcel code"><span className="font-semibold">{parcel.pnd_order_id}</span></Row>
-            <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : live?.status ?? "Not found"}</Row>
+            <Suspense fallback={<Row label="Status"><span className="text-soft">Checking…</span></Row>}><LiveStatus reference={parcel.reference} /></Suspense>
             <Row label="Area">{parcel.area}, {parcel.branch}</Row>
             <Row label="Cash to collect">{rs(parcel.cod_amount)}</Row>
-            {live && live !== "failed" && live.delivery_amount > 0 && <Row label="Pick & Drop delivery charge">{rs(live.delivery_amount)}</Row>}
             <Row label="Sent">{showTime(parcel.sent_at)}</Row>
           </dl>
-          {live && live !== "failed" && live.delivery_amount > 0 && live.delivery_amount !== o.delivery_charge && (
-            <p className="mt-3 rounded-xl bg-sun-soft px-3.5 py-3 text-sm text-sun-ink">
-              Pick &amp; Drop charges {rs(live.delivery_amount)} for this parcel, but this order says {rs(o.delivery_charge)}. Your profit uses {rs(o.delivery_charge)}.
-            </p>
-          )}
+          <Suspense><LiveCharge reference={parcel.reference} charge={o.delivery_charge} /></Suspense>
           {parcel.tracking_url && (
             <a href={parcel.tracking_url} target="_blank" rel="noopener noreferrer" className="btn-plain mt-4 w-full">
               <ExternalLink className="size-5" aria-hidden="true" />Open tracking page
@@ -201,5 +197,29 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </div>
       </div>
     </div>
+  );
+}
+
+// Pick & Drop answers in about half a second, so its live status streams in after the page is shown.
+// cache() makes the two pieces below share one request.
+const liveParcel = cache((reference: string): Promise<PndDetails | null | "failed"> => pndDetails(reference).catch(() => "failed" as const));
+
+async function LiveStatus({ reference }: { reference: string }) {
+  const live = await liveParcel(reference);
+  return <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : live?.status ?? "Not found"}</Row>;
+}
+
+async function LiveCharge({ reference, charge }: { reference: string; charge: number }) {
+  const live = await liveParcel(reference);
+  if (live === "failed" || !live || !(live.delivery_amount > 0)) return null;
+  return (
+    <>
+      <dl><Row label="Pick & Drop delivery charge">{rs(live.delivery_amount)}</Row></dl>
+      {live.delivery_amount !== charge && (
+        <p className="mt-3 rounded-xl bg-sun-soft px-3.5 py-3 text-sm text-sun-ink">
+          Pick &amp; Drop charges {rs(live.delivery_amount)} for this parcel, but this order says {rs(charge)}. Your profit uses {rs(charge)}.
+        </p>
+      )}
+    </>
   );
 }

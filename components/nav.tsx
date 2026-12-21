@@ -25,13 +25,10 @@ export function Nav() {
       </Link>
     </li>
   );
-  const tab = ({ href, label, icon: Icon }: Item, active: boolean) => (
-    <li key={href}>
-      <Link href={href} aria-current={active ? "page" : undefined} className={`press flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? "text-brand-ink" : "text-soft"}`}>
-        <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-brand-soft" : ""}`}><Icon className="size-[1.35rem]" strokeWidth={active ? 2.4 : 2} aria-hidden="true" /></span>{label}
-      </Link>
-    </li>
-  );
+  // Phone tab bar: a floating glass capsule (Apple's Liquid Glass style), with a lens that slides to the current tab
+  const tabs: Item[] = [HOME, ORDERS, MONEY, { href: "/more", label: "More", icon: Ellipsis }];
+  const current = on("/dashboard") ? 0 : on("/orders") && !on("/orders/new") ? 1 : on("/accounts") ? 2
+    : on("/more") || MORE.some((m) => on(m.href)) ? 3 : -1;
   return (
     <>
       <nav aria-label="Main" className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-line bg-card p-4 md:flex print:hidden">
@@ -42,16 +39,21 @@ export function Nav() {
         <Link href="/orders/new" className="btn-sun mb-5"><Plus className="size-5" aria-hidden="true" />New order</Link>
         <ul className="space-y-1">{[HOME, ORDERS, MONEY, ...MORE].map(side)}</ul>
       </nav>
-      <nav aria-label="Main" className="glass fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
-          {tab(HOME, on("/dashboard"))}
-          {tab(ORDERS, on("/orders") && !on("/orders/new"))}
-          <li className="grid place-items-center">
-            <Link href="/orders/new" aria-label="New order" className="press grid size-14 place-items-center rounded-2xl bg-sun text-on-sun active:!bg-sun"><Plus className="size-7" strokeWidth={2.5} aria-hidden="true" /></Link>
-          </li>
-          {tab(MONEY, on("/accounts"))}
-          {tab({ href: "/more", label: "More", icon: Ellipsis }, on("/more") || MORE.some((m) => on(m.href)))}
+      <nav aria-label="Main" className="tab-dock fixed inset-x-0 bottom-0 z-20 flex items-end gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden print:hidden">
+        <ul className="liquid-glass relative grid h-16 flex-1 grid-cols-4 rounded-full p-1" style={{ "--tab": current } as React.CSSProperties}>
+          {current >= 0 && <li aria-hidden="true" className="tab-lens" />}
+          {tabs.map(({ href, label, icon: Icon }, i) => (
+            <li key={href} className="relative">
+              <Link href={href} aria-current={i === current ? "page" : undefined}
+                className={`tab-item flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold ${i === current ? "text-brand-ink" : "text-ink/75"}`}>
+                <Icon className="size-[1.4rem]" strokeWidth={i === current ? 2.4 : 2} aria-hidden="true" />{label}
+              </Link>
+            </li>
+          ))}
         </ul>
+        <Link href="/orders/new" aria-label="New order" className="liquid-glass liquid-sun press grid size-16 shrink-0 place-items-center rounded-full text-on-sun">
+          <Plus className="size-7" strokeWidth={2.5} aria-hidden="true" />
+        </Link>
       </nav>
     </>
   );

@@ -4,7 +4,7 @@ import { findArea, PndError, pndRate } from "@/lib/pnd";
 
 // Pick & Drop's delivery charge for an area picked as "AREA · BRANCH"
 export async function GET(req: NextRequest) {
-  const { data: { user } } = await (await db()).auth.getUser();
+  const user = (await (await db()).auth.getClaims()).data?.claims?.sub;
   if (!user) return NextResponse.json({ error: "Please sign in again" }, { status: 401 });
   try {
     const area = await findArea(req.nextUrl.searchParams.get("area") ?? "");
