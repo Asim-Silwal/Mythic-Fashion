@@ -5,8 +5,9 @@ export type Branch = { name: string; area: string[]; municipality: string; distr
 export type PndDetails = { status: string; delivery_amount: number; cod_amount: number; status_logs: { timestamp: string; status: string }[] };
 
 export function pndConfig() {
-  const base = process.env.PND_BASE_URL?.replace(/\/$/, "");
-  const key = process.env.PND_API_KEY, secret = process.env.PND_API_SECRET;
+  // Trimmed, so a stray space, new line or end slash pasted into Vercel does no harm
+  const base = process.env.PND_BASE_URL?.trim().replace(/\/+$/, "");
+  const key = process.env.PND_API_KEY?.trim(), secret = process.env.PND_API_SECRET?.trim();
   if (!base || !key || !secret) return null;
   return { base, auth: `token ${key}:${secret}`, test: !/^https:\/\/(www\.)?pickndropnepal\.com$/.test(base) };
 }
