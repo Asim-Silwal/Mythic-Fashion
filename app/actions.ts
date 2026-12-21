@@ -205,3 +205,10 @@ export async function sendToPnd(_: Result, f: FormData): Promise<Result> {
     p_branch: area.branch, p_area: area.area, p_cod_amount: cod, p_test: c.test,
   }));
 }
+
+/** Drops a parcel booked on the test server, so the order can be sent to the live Pick & Drop */
+export async function forgetTestParcel(_: Result, f: FormData): Promise<Result> {
+  const c = pndConfig();
+  if (!c || c.test) return { error: "Pick & Drop is still on the test server. Add your live API key first, then try again." };
+  return save((d) => d.rpc("forget_test_shipment", { p_order: text(f, "order") }));
+}

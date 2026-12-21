@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { advanceOrder, closeOrder, editContact, sendToPnd, undoStep } from "@/app/actions";
+import { advanceOrder, closeOrder, editContact, forgetTestParcel, sendToPnd, undoStep } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
-import { CalendarClock, ChevronLeft, ExternalLink, MapPin, Pencil, Phone, Printer, StickyNote, Truck } from "lucide-react";
+import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, Printer, StickyNote, Truck } from "lucide-react";
 import { pndBranches, pndConfig, pndDetails, pndPhone, type PndDetails } from "@/lib/pnd";
 import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
@@ -46,6 +46,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   const pnd = pndConfig();
   const canSend = !!pnd && !parcel && canCancel;
+  const sameServer = !!parcel && !!pnd && parcel.test_server === pnd.test;
+  // A test parcel on a real order: once the live key is in, offer to book it for real
+  const rebook = !!parcel && parcel.test_server && !!pnd && !pnd.test && canCancel;
   // Start loading the branch list now so the first area search is quick
   if (canSend) pndBranches().catch(() => {});
   const description = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
@@ -83,12 +86,25 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
           <dl className="mt-2">
             <Row label="Parcel code"><span className="font-semibold">{parcel.pnd_order_id}</span></Row>
-            <Suspense fallback={<Row label="Status"><span className="text-soft">Checking…</span></Row>}><LiveStatus reference={parcel.reference} /></Suspense>
+            {sameServer && <Suspense fallback={<Row label="Status"><span className="text-soft">Checking…</span></Row>}><LiveStatus reference={parcel.reference} /></Suspense>}
             <Row label="Area">{parcel.area}, {parcel.branch}</Row>
             <Row label="Cash to collect">{rs(parcel.cod_amount)}</Row>
             <Row label="Sent">{showTime(parcel.sent_at)}</Row>
           </dl>
-          <Suspense><LiveCharge reference={parcel.reference} charge={o.delivery_charge} /></Suspense>
+          {sameServer && <Suspense><LiveCharge reference={parcel.reference} charge={o.delivery_charge} /></Suspense>}
+          {parcel.test_server && (
+            <div className="mt-4 rounded-xl bg-bad-soft px-3.5 py-3 text-bad">
+              <p className="flex items-start gap-2 font-semibold"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />Not a real parcel</p>
+              <p className="mt-1 text-sm">
+                This was booked on Pick &amp; Drop&rsquo;s test server, so no rider will come.
+                {rebook ? " Book it again on your live Pick & Drop account." : pnd?.test ? " The app is still on the test server: add your live Pick & Drop API key in Vercel, then book it again here." : ""}
+              </p>
+              {rebook && (
+                <ActionForm action={forgetTestParcel} hidden={{ order: o.id }} submit="Book on live Pick & Drop" submitClass="btn-main mt-3 w-full" className=""
+                  confirm={{ title: "Book this parcel for real?", body: `The test parcel ${parcel.pnd_order_id} is removed from this order. Then fill in the delivery form and send it to your live Pick & Drop account. The order and its money stay as they are.`, yes: "Continue" }} />
+              )}
+            </div>
+          )}
           {parcel.tracking_url && (
             <a href={parcel.tracking_url} target="_blank" rel="noopener noreferrer" className="btn-plain mt-4 w-full">
               <ExternalLink className="size-5" aria-hidden="true" />Open tracking page
@@ -102,8 +118,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <h2 id="send-title" className="flex items-center gap-2"><Truck className="size-5 text-brand-ink" aria-hidden="true" />Send to Pick &amp; Drop</h2>
           <p className="mt-1 text-sm text-soft">
             Books this parcel in your Pick &amp; Drop dashboard and moves the order to Delivery Processed.
-            {pnd?.test ? " Test server: no real parcel is booked." : ""}
           </p>
+          {pnd?.test && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-bad-soft px-3.5 py-3 text-sm font-medium text-bad">
+              <TriangleAlert className="size-5 shrink-0" aria-hidden="true" />
+              Test server: no real parcel is booked and no rider will come. Add your live Pick &amp; Drop API key in Vercel before sending real orders.
+            </p>
+          )}
           {!pndPhone(o.phone) ? (
             <p className="mt-3 rounded-xl bg-sun-soft px-3.5 py-3 text-sm text-sun-ink">Add a 10-digit phone number, like 98XXXXXXXX, in Edit contact details first.</p>
           ) : (

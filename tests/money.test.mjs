@@ -242,3 +242,16 @@ test("tracking link: a signed-out customer sees progress and items only, never p
   assert.equal((await s.db.query("select track_order(gen_random_uuid()) t")).rows[0].t, null);
   await assert.rejects(s.db.query("select * from orders"));
 });
+
+test("a test-server parcel can be dropped to book it for real; a live parcel cannot", async () => {
+  const s = await setup();
+  const [a, b] = [await s.order(), await s.order()];
+  await s.db.query("select record_pnd_shipment($1,'ZLU-1','ME-1','','B','A',100,true)", [a]);
+  await s.db.query("select record_pnd_shipment($1,'LIVE-1','ME-2','','B','A',100,false)", [b]);
+  const before = await s.bal();
+  await s.db.query("select forget_test_shipment($1)", [a]);
+  assert.equal((await s.db.query("select count(*)::int n from pnd_shipments where order_id=$1", [a])).rows[0].n, 0);
+  assert.equal((await s.get(a)).state, "delivery_processed");
+  assert.deepEqual(await s.bal(), before);
+  await assert.rejects(s.db.query("select forget_test_shipment($1)", [b]));
+});
