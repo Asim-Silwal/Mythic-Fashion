@@ -13,7 +13,7 @@ export function PeriodPicker({ base, period, from, to, today }: { base: string; 
         {PERIODS.map(([p, label]) => <Link key={p} href={`${base}?period=${p}`} scroll={false} aria-current={p === period ? "page" : undefined} className="chip">{label}</Link>)}
         <button type="button" className="chip" aria-current={period === "custom" ? "page" : undefined} onClick={() => dialog.current?.showModal()}><CalendarRange className="size-4" aria-hidden="true" />Custom dates</button>
       </nav>
-      <dialog ref={dialog} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl bg-card p-5 text-ink">
+      <dialog ref={dialog} className="bg-card p-5 text-ink md:m-auto md:w-[min(26rem,calc(100vw-2rem))] md:rounded-3xl">
         <form action={base} className="space-y-4" key={`${from}${to}`}>
           <h2 className="text-xl">Custom dates</h2>
           <input type="hidden" name="period" value="custom" />

@@ -55,7 +55,7 @@ export function ActionForm({ action, children, submit, busy = "Saving…", submi
       {done && state.ok && !pending ? <p role="status" className="rounded-xl bg-good-soft px-3.5 py-3 text-sm font-medium text-good">{done}</p> : null}
       <button className={submitClass} disabled={pending || disabled}>{pending ? busy : submit}</button>
       {confirm && (
-        <dialog ref={dialog} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl bg-card p-5 text-ink">
+        <dialog ref={dialog} className="bg-card p-5 text-ink md:m-auto md:w-[min(26rem,calc(100vw-2rem))] md:rounded-3xl">
           <h2 className="text-xl">{confirm.title}</h2>
           <div className="mt-2 text-soft">{confirm.body}</div>
           <div className="mt-5 grid grid-cols-2 gap-3">

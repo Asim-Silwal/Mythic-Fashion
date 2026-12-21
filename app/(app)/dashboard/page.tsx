@@ -65,7 +65,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <ul className="grid grid-cols-4 gap-2 md:hidden">
         {quick.map(({ href, label, icon: Icon }) => (
-          <li key={href}><Link href={href} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-card text-[0.8125rem] font-semibold transition-transform active:scale-95"><Icon className="size-5 text-brand-ink" aria-hidden="true" />{label}</Link></li>
+          <li key={href}><Link href={href} className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-card text-[0.8125rem] font-semibold press"><Icon className="size-5 text-brand-ink" aria-hidden="true" />{label}</Link></li>
         ))}
       </ul>
 

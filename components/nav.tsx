@@ -20,14 +20,14 @@ export function Nav() {
   const side = ({ href, label, icon: Icon }: Item) => (
     <li key={href}>
       <Link href={href} aria-current={on(href) ? "page" : undefined}
-        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold transition-colors ${on(href) ? "bg-brand-soft text-brand-ink" : "text-soft hover:bg-sunken hover:text-ink"}`}>
+        className={`press flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${on(href) ? "bg-brand-soft text-brand-ink" : "text-soft hover:bg-sunken hover:text-ink"}`}>
         <Icon className="size-5" strokeWidth={on(href) ? 2.4 : 2} aria-hidden="true" />{label}
       </Link>
     </li>
   );
   const tab = ({ href, label, icon: Icon }: Item, active: boolean) => (
     <li key={href}>
-      <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? "text-brand-ink" : "text-soft"}`}>
+      <Link href={href} aria-current={active ? "page" : undefined} className={`press flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? "text-brand-ink" : "text-soft"}`}>
         <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-brand-soft" : ""}`}><Icon className="size-[1.35rem]" strokeWidth={active ? 2.4 : 2} aria-hidden="true" /></span>{label}
       </Link>
     </li>
@@ -42,12 +42,12 @@ export function Nav() {
         <Link href="/orders/new" className="btn-sun mb-5"><Plus className="size-5" aria-hidden="true" />New order</Link>
         <ul className="space-y-1">{[HOME, ORDERS, MONEY, ...MORE].map(side)}</ul>
       </nav>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+      <nav aria-label="Main" className="glass fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tab(HOME, on("/dashboard"))}
           {tab(ORDERS, on("/orders") && !on("/orders/new"))}
           <li className="grid place-items-center">
-            <Link href="/orders/new" aria-label="New order" className="grid size-14 place-items-center rounded-2xl bg-sun text-on-sun transition-transform active:scale-95"><Plus className="size-7" strokeWidth={2.5} aria-hidden="true" /></Link>
+            <Link href="/orders/new" aria-label="New order" className="press grid size-14 place-items-center rounded-2xl bg-sun text-on-sun active:!bg-sun"><Plus className="size-7" strokeWidth={2.5} aria-hidden="true" /></Link>
           </li>
           {tab(MONEY, on("/accounts"))}
           {tab({ href: "/more", label: "More", icon: Ellipsis }, on("/more") || MORE.some((m) => on(m.href)))}

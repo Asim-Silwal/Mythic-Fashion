@@ -63,7 +63,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
           const next = nextState(o.state), cod = o.payment_type === "cod";
           return (
             <li key={o.id} className="card flex flex-col p-0 md:p-0">
-              <Link href={`/orders/${o.id}`} className="block flex-1 rounded-2xl p-4">
+              <Link href={`/orders/${o.id}`} className="press block flex-1 rounded-2xl p-4">
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0"><span className="block truncate text-lg font-bold leading-tight">{o.customer_name}</span><span className="mt-0.5 block text-sm text-soft">{orderNo(o.order_no)}, {showDay(dayOf(o.created_at))}</span></span>
                   <span className="text-right"><span className="money block text-lg font-bold leading-tight">{rs(o.bill_total)}</span><span className="mt-0.5 block text-sm text-soft">{cod ? "Cash on Delivery" : "Prepaid"}</span></span>
