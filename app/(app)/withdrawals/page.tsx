@@ -19,7 +19,7 @@ export default async function Withdrawals() {
   const d = await db();
   const [balance, orders, past] = await Promise.all([
     load<{ account: Account; balance: number }>(d.from("account_balances").select("*").eq("account", "pd_available").single()),
-    load<Order[]>(d.from("order_summary").select("*").eq("state", "completed").order("delivered_at")),
+    load<Order[]>(d.from("order_summary").select("*").eq("state", "delivered").eq("payment_type", "cod").order("delivered_at")),
     load<Withdrawal[]>(d.from("withdrawal_list").select("*").order("created_at", { ascending: false }).limit(50)),
   ]);
   return (
@@ -37,7 +37,7 @@ export default async function Withdrawals() {
             id: o.id, order_no: o.order_no, customer_name: o.customer_name, remaining: o.remaining, from: showDay(addDays(dayOf(o.delivered_at!), 3)),
           }))} />
         </section>
-      ) : <Empty icon={ArrowDownToLine}>Nothing to withdraw yet. COD money appears here when you mark an order Completed.</Empty>}
+      ) : <Empty icon={ArrowDownToLine}>Nothing to withdraw yet. COD money appears here when an order is delivered.</Empty>}
 
       <div className="space-y-3">
       {past.length > 0 && <h2 className="pt-2 lg:pt-0">Past withdrawals</h2>}
@@ -52,7 +52,7 @@ export default async function Withdrawals() {
             {w.orders.length > 0 && <p className="text-sm">{w.orders.map((o) => <Link key={o.order_id} href={`/orders/${o.order_id}`} className="mr-4 inline-flex min-h-11 items-center link">{orderNo(o.order_no)}</Link>)}</p>}
             {w.voided_at ? <p className="text-sm text-soft">Undone</p> : (
               <ActionForm action={voidWithdrawal} hidden={{ withdrawal: w.id }} submit="Undo" submitClass="btn-plain min-h-11 text-sm" className="mt-2 space-y-2"
-                confirm={{ title: "Undo this withdrawal?", body: "The money goes back to Pick & Drop and its orders go back to Completed.", yes: "Undo" }} />
+                confirm={{ title: "Undo this withdrawal?", body: "The money goes back to Pick & Drop and its orders go back to Delivered.", yes: "Undo" }} />
             )}
           </li>
         ))}

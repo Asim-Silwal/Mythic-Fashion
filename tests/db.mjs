@@ -14,7 +14,7 @@ export async function makeDb() {
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;`);
-  for (const f of ["0001_init.sql", "0002_pick_and_drop.sql", "0003_per_piece_and_discount.sql", "0004_order_delivery_area.sql", "0005_order_tracking.sql", "0006_forget_test_parcel.sql", "0007_delete_order.sql"])
+  for (const f of ["0001_init.sql", "0002_pick_and_drop.sql", "0003_per_piece_and_discount.sql", "0004_order_delivery_area.sql", "0005_order_tracking.sql", "0006_forget_test_parcel.sql", "0007_delete_order.sql", "0008_delivered_and_pnd_sync.sql", "0009_push_notifications.sql"])
     await db.exec(readFileSync(new URL("../supabase/migrations/" + f, import.meta.url), "utf8"));
   await db.query("insert into auth.users values ($1,'owner@test.local'),($2,'other@test.local')", [USER, OTHER]);
   // Two products per shop, sold by the piece

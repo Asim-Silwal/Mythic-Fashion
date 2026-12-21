@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { orderNo } from "@/lib/format";
+import { pushReady, sendPush } from "@/lib/push";
 import { findArea, pndCancel, pndConfig, pndCreate, pndDetails, PndError, pndPhone } from "@/lib/pnd";
 
 export type Result = { error?: string; ok?: number };
@@ -218,4 +219,24 @@ export async function deleteOrder(_: Result, f: FormData): Promise<Result> {
   const r = await save((d) => d.rpc("delete_order", { p_order: text(f, "order") }));
   if (r.ok && f.get("back")) redirect("/orders");
   return r;
+}
+
+/** Saves this phone for notifications */
+export async function savePush(sub: { endpoint: string; p256dh: string; auth: string }): Promise<Result> {
+  return save((d) => d.rpc("save_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }));
+}
+
+/** Stops notifications on this phone */
+export async function removePush(endpoint: string): Promise<Result> {
+  return save((d) => d.from("push_subscriptions").delete().eq("endpoint", endpoint));
+}
+
+/** Sends a test notification to every phone you turned them on for */
+export async function testPush(): Promise<Result> {
+  const d = await db();
+  const { data: subs } = await d.from("push_subscriptions").select("endpoint, p256dh, auth");
+  if (!pushReady()) return { error: "Notifications are not set up yet: add the two VAPID keys in Vercel." };
+  const sent = await sendPush(subs ?? [], { title: "Notifications are on", body: "You'll get a message here when Pick & Drop delivers an order.", url: "/dashboard", tag: "test" },
+    (endpoint) => d.from("push_subscriptions").delete().eq("endpoint", endpoint).then());
+  return sent ? { ok: Date.now() } : { error: "No phone received it. Turn notifications on again on this phone." };
 }

@@ -15,7 +15,7 @@ type Entry = {
 };
 const ACCOUNT: Record<Account, string> = { my_bank: "My Bank", pd_available: "Pick & Drop available", pd_pending: "Pick & Drop pending" };
 const KIND: Record<string, string> = {
-  opening_balance: "Starting balance", prepaid_received: "Prepaid order received", cod_pending: "COD order", cod_released: "COD order completed",
+  opening_balance: "Starting balance", prepaid_received: "Prepaid order received", cod_pending: "COD order", cod_released: "COD order delivered",
   delivery_charge: "Delivery charge", return_delivery: "Return delivery charge", withdrawal: "Withdrawal", withdrawal_fee: "Withdrawal fee",
   expense: "Expense", refund: "Refund", adjustment: "Balance correction", reversal: "Reversal",
 };

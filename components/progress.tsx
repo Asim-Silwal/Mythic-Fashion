@@ -2,7 +2,8 @@ import { Check } from "lucide-react";
 import { STATE_LABEL, type OrderState } from "@/lib/types";
 import { STATE_ICON } from "./ui";
 
-const steps = (cod: boolean): OrderState[] => ["processing", "packed", "delivery_processed", "picked_up", "delivered", ...(cod ? ["completed" as const] : []), "settled"];
+// Delivered: the parcel reached the customer (COD cash is then ready at Pick & Drop). Settled: the money is yours.
+const steps = (_cod: boolean): OrderState[] => ["processing", "packed", "delivery_processed", "picked_up", "delivered", "settled"];
 
 /** Small bar on each order in the list */
 export function MiniProgress({ state, cod }: { state: OrderState; cod: boolean }) {

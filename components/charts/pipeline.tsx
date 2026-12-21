@@ -3,10 +3,10 @@ import { STATE_ICON } from "@/components/ui";
 import { rs } from "@/lib/format";
 import { STATE_LABEL, type OrderState } from "@/lib/types";
 
-const OPEN = ["processing", "packed", "delivery_processed", "picked_up", "delivered", "completed"] as const;
-const INK = ["var(--p-dark)", "var(--p-dark)", "var(--p-light)", "var(--p-light)", "var(--on-sun)", "var(--on-sun)"];
+const OPEN = ["processing", "packed", "delivery_processed", "picked_up", "delivered"] as const;
+const INK = ["var(--p-dark)", "var(--p-dark)", "var(--p-light)", "var(--p-light)", "var(--on-sun)"];
 const NEXT_JOB: Record<(typeof OPEN)[number], string> = {
-  processing: "Pack these", packed: "Book delivery", delivery_processed: "Waiting for pickup", picked_up: "On the way", delivered: "Cash on its way", completed: "Ready to withdraw",
+  processing: "Pack these", packed: "Book delivery", delivery_processed: "Waiting for pickup", picked_up: "On the way", delivered: "Ready to withdraw",
 };
 
 /** Every open order by step. Each part opens that list. */
@@ -31,7 +31,7 @@ export function Pipeline({ counts }: { counts: { state: OrderState; count: numbe
               const Icon = STATE_ICON[r.state];
               return (
                 <li key={r.state}>
-                  <Link href={r.state === "completed" ? "/withdrawals" : `/orders?state=${r.state}`} className="press -mx-2 flex min-h-13 items-center gap-3 rounded-xl px-2 hover:bg-sunken">
+                  <Link href={r.state === "delivered" ? "/withdrawals" : `/orders?state=${r.state}`} className="press -mx-2 flex min-h-13 items-center gap-3 rounded-xl px-2 hover:bg-sunken">
                     <span className="h-8 w-1.5 rounded-full" style={{ background: `var(--p${r.i + 1})` }} /><Icon className="size-5 text-soft" aria-hidden="true" />
                     <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{STATE_LABEL[r.state]}</span><span className="text-sm text-soft">{NEXT_JOB[r.state]}</span></span>
                     <span className="text-right"><span className="block font-bold tabular-nums leading-tight">{r.count}</span><span className="money text-sm text-soft">{rs(r.total)}</span></span>

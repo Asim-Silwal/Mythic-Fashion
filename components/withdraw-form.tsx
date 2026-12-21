@@ -35,7 +35,7 @@ export function WithdrawForm({ orders, available, today }: { orders: Waiting[]; 
       }}>
       {orders.length > 0 && (
         <fieldset>
-          <legend className="label">Completed COD orders</legend>
+          <legend className="label">Delivered COD orders</legend>
           <button type="button" className="min-h-11 text-sm font-semibold text-brand-ink" onClick={() => pick(all ? [] : orders.map((o) => o.id))}>{all ? "Clear all" : "Select all"}</button>
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
             {orders.map((o) => (
@@ -56,7 +56,7 @@ export function WithdrawForm({ orders, available, today }: { orders: Waiting[]; 
       <Rupees label="Amount to withdraw" name="amount" value={amountText} onChange={(e) => setTyped(e.target.value)} required
         hint={orders.length ? "Select orders, or type an amount to settle the oldest orders first." : `Up to ${rs(Math.max(0, available))}.`} />
       {amount > available && <p role="alert" className="text-sm text-bad">Only {rs(available)} is available.</p>}
-      {short && amount > 0 && <p className="text-sm text-sun-ink">This does not cover every selected order. Orders not fully covered stay Completed.</p>}
+      {short && amount > 0 && <p className="text-sm text-sun-ink">This does not cover every selected order. Orders not fully covered stay Delivered.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Rupees label="Fee" name="fee" value={fee} onChange={(e) => setFee(e.target.value)} required />
         <Field label="Date" name="date" type="date" defaultValue={today} max={today} required />

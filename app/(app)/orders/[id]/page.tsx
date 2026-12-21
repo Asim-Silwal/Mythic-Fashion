@@ -9,6 +9,7 @@ import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
 import { TitleBar } from "@/components/title-bar";
+import { RefreshNow } from "@/components/refresh-now";
 import { ShareTracking } from "@/components/share-tracking";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
@@ -36,7 +37,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const next = nextState(o.state);
   const at = { order: o.id, from: o.state };
   const canCancel = ["processing", "packed", "delivery_processed"].includes(o.state);
-  const canUndo = o.state !== "processing" && !(cod && o.state === "settled") && !(o.state === "completed" && o.covered > 0);
+  const canUndo = o.state !== "processing" && !(cod && o.state === "settled") && !(cod && o.state === "delivered" && o.covered > 0);
   const closed = o.state === "cancelled" || o.state === "returned";
   const to = canCancel ? "cancelled" : "returned";
   const effect = (cod
@@ -72,11 +73,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <section className="card space-y-5" aria-label="Progress">
           <Tracker state={o.state} cod={cod} times={times} />
           {saved?.track_token && <ShareTracking token={saved.track_token} orderLabel={orderNo(o.order_no)} />}
-          {cod && o.delivered_at && (o.state === "delivered" || o.state === "completed") && (
+          {cod && o.delivered_at && o.state === "delivered" && (
             <p className="flex items-center gap-2.5 rounded-xl bg-sun-soft px-3.5 py-3 text-sun-ink"><CalendarClock className="size-5 shrink-0" aria-hidden="true" />Usually withdrawable from {showDay(addDays(dayOf(o.delivered_at), 3))}</p>
           )}
           {next && <ActionForm action={advanceOrder} hidden={at} submit={`Next: ${STATE_LABEL[next]}`} submitClass="btn-sun min-h-14 w-full text-lg" className="space-y-2" />}
-          {cod && o.state === "completed" && <Link href="/withdrawals" className="btn-sun min-h-14 w-full text-lg">Withdraw {rs(o.remaining)}</Link>}
+          {cod && o.state === "delivered" && <Link href="/withdrawals" className="btn-sun min-h-14 w-full text-lg">Withdraw {rs(o.remaining)}</Link>}
         </section>
       )}
 
@@ -88,7 +89,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
           <dl className="mt-2">
             <Row label="Parcel code"><span className="font-semibold">{parcel.pnd_order_id}</span></Row>
-            {sameServer && <Suspense fallback={<Row label="Status"><span className="text-soft">Checking…</span></Row>}><LiveStatus reference={parcel.reference} /></Suspense>}
+            {sameServer && <Suspense fallback={<Row label="Status"><span className="text-soft">Checking…</span></Row>}><LiveStatus reference={parcel.reference} order={o.id} state={o.state} live={!parcel.test_server} /></Suspense>}
             <Row label="Area">{parcel.area}, {parcel.branch}</Row>
             <Row label="Cash to collect">{rs(parcel.cod_amount)}</Row>
             <Row label="Sent">{showTime(parcel.sent_at)}</Row>
@@ -205,7 +206,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </ol>
         {canUndo && <ActionForm action={undoStep} hidden={at} submit="Undo last step" submitClass="btn-plain w-full" className="mt-4 space-y-2"
           confirm={{ title: "Undo the last step?", body: "The order goes back one step and any money it moved is reversed.", yes: "Undo" }} />}
-        {cod && (o.state === "settled" || (o.state === "completed" && o.covered > 0)) && (
+        {cod && (o.state === "settled" || (o.state === "delivered" && o.covered > 0)) && (
           <p className="mt-3 text-sm text-soft">To change this order, undo its withdrawal on the <Link className="link" href="/withdrawals">Withdrawals page</Link>.</p>
         )}
       </section>
@@ -242,9 +243,24 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 // cache() makes the two pieces below share one request.
 const liveParcel = cache((reference: string): Promise<PndDetails | null | "failed"> => pndDetails(reference).catch(() => "failed" as const));
 
-async function LiveStatus({ reference }: { reference: string }) {
+/** Shows Pick & Drop's status, and moves the order forward if Pick & Drop is ahead (in case a webhook was missed) */
+async function LiveStatus({ reference, order, state, live: real }: { reference: string; order: string; state: OrderState; live: boolean }) {
   const live = await liveParcel(reference);
-  return <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : live?.status ?? "Not found"}</Row>;
+  let moved = false;
+  if (real && live && live !== "failed") {
+    const latest = live.status_logs?.at(-1)?.status;
+    for (const status of [live.status, latest]) {
+      if (!status) continue;
+      const { data } = await (await db()).rpc("pnd_sync", { p_order: order, p_status: status });
+      if (data && data !== state) { moved = true; break; }
+    }
+  }
+  return (
+    <>
+      <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : live?.status ?? "Not found"}</Row>
+      {moved && <RefreshNow />}
+    </>
+  );
 }
 
 async function LiveCharge({ reference, charge }: { reference: string; charge: number }) {

@@ -4,11 +4,12 @@ export type OrderState = (typeof STATES)[number];
 
 export const STATE_LABEL: Record<OrderState, string> = {
   processing: "Processing", packed: "Packed", delivery_processed: "Delivery Processed", picked_up: "Picked Up",
-  delivered: "Delivered", completed: "Completed", settled: "Settled", cancelled: "Cancelled", returned: "Returned",
+  delivered: "Delivered", completed: "Delivered", // completed: old step, now part of Delivered
+  settled: "Settled", cancelled: "Cancelled", returned: "Returned",
 };
 
 const NEXT: Partial<Record<OrderState, OrderState>> = {
-  processing: "packed", packed: "delivery_processed", delivery_processed: "picked_up", picked_up: "delivered", delivered: "completed",
+  processing: "packed", packed: "delivery_processed", delivery_processed: "picked_up", picked_up: "delivered",
 };
 export const nextState = (s: OrderState) => NEXT[s];
 
@@ -22,7 +23,7 @@ export type Order = {
   revenue: number; product_cost: number; delivery_cost: number; packaging: number; profit: number;
 };
 export type Product = { id: string; name: string; cost_per_piece: number; price_per_piece: number; active: boolean; pieces_sold: number };
-export type Business = { id: string; name: string; phone: string; address: string };
+export type Business = { id: string; name: string; phone: string; address: string; pnd_webhook_key: string };
 export type Account = "my_bank" | "pd_pending" | "pd_available";
 
 export const CATEGORY_LABEL = {

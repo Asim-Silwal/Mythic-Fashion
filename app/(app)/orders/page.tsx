@@ -79,7 +79,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
               {next ? (
                 <div data-next-step><ActionForm action={advanceOrder} hidden={{ order: o.id, from: o.state }} className="space-y-2 px-3 pb-3"
                   submit={`Next: ${STATE_LABEL[next]}`} submitClass="btn w-full bg-brand-soft text-brand-ink hover:opacity-85" /></div>
-              ) : o.state === "completed" && <div className="px-3 pb-3"><Link href="/withdrawals" className="btn w-full bg-sun-soft text-sun-ink hover:opacity-85">Withdraw {rs(o.remaining)}</Link></div>}
+              ) : cod && o.state === "delivered" && <div className="px-3 pb-3"><Link href="/withdrawals" className="btn w-full bg-sun-soft text-sun-ink hover:opacity-85">Withdraw {rs(o.remaining)}</Link></div>}
               {canCancel && (
                 <div data-cancel className="swipe-cancel-form">
                   <ActionForm action={closeOrder} hidden={{ order: o.id, to: "cancelled", ...(cod ? {} : { refund: String(o.bill_total) }) }} className="px-3 has-[[role=alert]]:pb-3" submit="Cancel order"

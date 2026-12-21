@@ -1,6 +1,9 @@
 import { saveShop, setBalance, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ThemePicker } from "@/components/theme";
+import { CopyField } from "@/components/copy-field";
+import { NotificationsCard } from "@/components/notifications-card";
+import { pndConfig } from "@/lib/pnd";
 import { Field, Head, Rupees } from "@/components/ui";
 import { rs } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
@@ -27,6 +30,20 @@ export default async function Settings() {
           <Field label="Address" name="address" defaultValue={shop.address} />
         </ActionForm>
       </section>
+      <NotificationsCard />
+      {pndConfig() && (
+        <section className="card space-y-3" aria-labelledby="sync-title">
+          <h2 id="sync-title">Pick &amp; Drop status updates</h2>
+          <p className="text-soft">Once set up, Pick &amp; Drop tells the app when a parcel is picked up, delivered or returned, and the order moves by itself. Delivered COD cash shows as ready to withdraw.</p>
+          <CopyField label="Webhook URL" path={`/api/pnd/webhook?key=${shop.pnd_webhook_key}`} />
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-soft">
+            <li>In your Pick &amp; Drop dashboard, open <strong className="text-ink">Developer Tools → Webhook</strong>.</li>
+            <li>Paste this address as the Webhook URL. For the secret, type any word you like.</li>
+            <li>Choose <strong className="text-ink">All</strong> statuses, then save.</li>
+          </ol>
+          <p className="text-sm text-soft">Keep this address private: it can move your orders. Orders also update when you open them.</p>
+        </section>
+      )}
       <section className="card hidden space-y-3 md:block"><h2>Appearance</h2><ThemePicker /></section>
       <form action={signOut} className="hidden md:block"><button className="btn-plain w-full">Sign out</button></form>
       </div>

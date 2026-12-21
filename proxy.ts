@@ -35,4 +35,5 @@ export async function proxy(req: NextRequest) {
 
 // Logo and icon files stay public, so the sign-in page and browser tab can show them.
 // Customer tracking pages (/track/...) are public too: each link has its own secret code.
-export const config = { matcher: ["/((?!_next/|brand/|track/|icon.png|apple-icon.png|manifest.webmanifest).*)"] };
+// So is the Pick & Drop webhook (/api/pnd/webhook): it checks its own secret key.
+export const config = { matcher: ["/((?!_next/|brand/|track/|api/pnd/webhook|sw.js|icon.png|apple-icon.png|manifest.webmanifest).*)"] };
