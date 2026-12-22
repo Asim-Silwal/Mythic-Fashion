@@ -233,11 +233,12 @@ test("tracking link: a signed-out customer sees progress and items only, never p
   const token = (await s.db.query("select track_token from orders where id=$1", [id])).rows[0].track_token;
   await s.db.exec("reset role; select set_config('request.jwt.claim.sub','',false); set role anon;");
   const t = (await s.db.query("select track_order($1) t", [token])).rows[0].t;
-  assert.deepEqual(Object.keys(t).sort(), ["created_at", "history", "items", "order_no", "shop", "state"]);
+  assert.deepEqual(Object.keys(t).sort(), ["created_at", "customer", "history", "items", "order_no", "shop", "state"]);
   assert.equal(t.state, "delivery_processed");
   assert.deepEqual(t.items, [{ name: "Women socks", quantity: 2 }]);
   assert.ok(t.history.length >= 2 && t.history.every((h) => Object.keys(h).sort().join() === "at,state"));
-  assert.ok(!JSON.stringify(t).includes("Sita") && !JSON.stringify(t).includes("Kathmandu"));
+  assert.equal(t.customer, "Sita"); // first name only
+  assert.ok(!JSON.stringify(t).includes("Kathmandu") && !JSON.stringify(t).includes("98"));
   // A wrong code finds nothing, and the customer still cannot read orders directly
   assert.equal((await s.db.query("select track_order(gen_random_uuid()) t")).rows[0].t, null);
   await assert.rejects(s.db.query("select * from orders"));

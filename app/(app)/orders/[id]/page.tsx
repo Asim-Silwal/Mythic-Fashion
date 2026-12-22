@@ -73,7 +73,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       {!closed && (
         <section className="card space-y-5" aria-label="Progress">
           <Tracker state={o.state} cod={cod} times={times} />
-          {saved?.track_token && <ShareTracking token={saved.track_token} orderLabel={orderNo(o.order_no)} />}
+          {saved?.track_token && <ShareTracking token={saved.track_token} orderLabel={orderNo(o.order_no)} customer={o.customer_name} />}
           {cod && o.delivered_at && o.state === "delivered" && (
             <p className="flex items-center gap-2.5 rounded-xl bg-sun-soft px-3.5 py-3 text-sun-ink"><CalendarClock className="size-5 shrink-0" aria-hidden="true" />Usually withdrawable from {showDay(addDays(dayOf(o.delivered_at), 3))}</p>
           )}
