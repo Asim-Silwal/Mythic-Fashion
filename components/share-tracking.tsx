@@ -11,7 +11,7 @@ export function ShareTracking({ token, orderLabel, customer }: { token: string; 
     const url = `${location.origin}/track/${token}`;
     const first = customer.trim().split(/\s+/)[0];
     // The link sits inside the text, so every app (Messenger, Instagram, Viber, SMS) keeps it
-    const message = `Hey ${first || "there"}, you can track your order ${orderLabel} here: ${url}\n\nThank you!`;
+    const message = `Hey ${first || "there"},\nYour order has been confirmed and you can track your order here: ${url}\n\nThank you!`;
     if (navigator.share) {
       try { await navigator.share({ title: `Track order ${orderLabel}`, text: message }); return; }
       catch (e) { if ((e as Error).name === "AbortError") return; }
