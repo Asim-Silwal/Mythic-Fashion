@@ -37,7 +37,10 @@ const getOrder = cache(async (token: string) => {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const o = await getOrder((await props.params).token);
   return {
-    title: { absolute: o ? `Order ${orderNo(o.order_no)} · ${o.shop}` : "Order not found" },
+    // Shown as the link preview in Messenger, Instagram and Viber: "Track your order, Archanna"
+    title: { absolute: o ? (o.customer?.trim() ? `Track your order, ${o.customer.trim()}` : "Track your order") : "Order not found" },
+    description: o ? `${o.shop} · Order ${orderNo(o.order_no)}` : undefined,
+    openGraph: o ? { title: o.customer?.trim() ? `Track your order, ${o.customer.trim()}` : "Track your order", description: `${o.shop} · Order ${orderNo(o.order_no)}`, siteName: o.shop } : undefined,
     robots: { index: false, follow: false },
   };
 }
