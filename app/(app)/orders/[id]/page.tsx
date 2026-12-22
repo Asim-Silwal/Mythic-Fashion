@@ -4,7 +4,7 @@ import { advanceOrder, closeOrder, deleteOrder, editContact, forgetTestParcel, s
 import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
 import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, StickyNote, Truck } from "lucide-react";
-import { pndBranches, pndConfig, pndDetails, pndPhone, type PndDetails } from "@/lib/pnd";
+import { pndBranches, pndConfig, pndDetails, pndPhone, pndStatuses, type PndDetails } from "@/lib/pnd";
 import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
@@ -249,16 +249,14 @@ async function LiveStatus({ reference, order, state, live: real }: { reference: 
   const live = await liveParcel(reference);
   let moved = false;
   if (real && live && live !== "failed") {
-    const latest = live.status_logs?.at(-1)?.status;
-    for (const status of [live.status, latest]) {
-      if (!status) continue;
-      const { data } = await (await db()).rpc("pnd_sync", { p_order: order, p_status: status });
-      if (data && data !== state) { moved = true; break; }
-    }
+    const { data } = await (await db()).rpc("pnd_sync_all", { p_order: order, p_statuses: pndStatuses(live), p_details: live.raw });
+    moved = !!data && data !== state;
   }
+  // Their top status stays "Open" for the whole trip, so show the latest history entry when there is one
+  const shown = live && live !== "failed" ? live.status_logs.at(-1)?.status || live.status : null;
   return (
     <>
-      <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : live?.status ?? "Not found"}</Row>
+      <Row label="Status">{live === "failed" ? <span className="text-soft">Could not check right now</span> : shown ? shown.replace(/_/g, " ") : "Not found"}</Row>
       {moved && <RefreshNow />}
     </>
   );

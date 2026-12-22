@@ -7,7 +7,7 @@ Orders, bills, payments, ad spend and profit in one place. Next.js + Supabase.
 1. **Install Node.js LTS**, then open a new PowerShell window:
    `winget install OpenJS.NodeJS.LTS`
 2. **Create a Supabase project** at supabase.com. Mumbai (ap-south-1) is the closest region to Nepal.
-3. **Load the database.** In Supabase open SQL Editor, paste all of `supabase/migrations/0001_init.sql` and press Run, then do the same with `0002_pick_and_drop.sql`, `0003_per_piece_and_discount.sql`, `0004_order_delivery_area.sql`, `0005_order_tracking.sql`, `0006_forget_test_parcel.sql`, `0007_delete_order.sql`, `0008_delivered_and_pnd_sync.sql`, `0009_push_notifications.sql` and `0010_customers.sql`, in that order. Do this once, before step 5.
+3. **Load the database.** In Supabase open SQL Editor, paste all of `supabase/migrations/0001_init.sql` and press Run, then do the same with `0002_pick_and_drop.sql`, `0003_per_piece_and_discount.sql`, `0004_order_delivery_area.sql`, `0005_order_tracking.sql`, `0006_forget_test_parcel.sql`, `0007_delete_order.sql`, `0008_delivered_and_pnd_sync.sql`, `0009_push_notifications.sql`, `0010_customers.sql` and `0011_pnd_status_matching.sql`, in that order. Do this once, before step 5.
 4. **Turn off public sign-up.** Authentication > Sign In / Providers > switch off "Allow new users to sign up".
 5. **Create your login.** Authentication > Users > Add user > Create new user, with "Auto Confirm User" ticked. This also creates your shop. Then add your products on the Products page, with cost and selling price per piece.
 6. **Add the keys.** Copy `.env.example` to `.env.local`. Fill in the Project URL and the *publishable* key from Project Settings. Never use the secret key here.

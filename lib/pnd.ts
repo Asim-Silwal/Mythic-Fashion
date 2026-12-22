@@ -2,7 +2,28 @@
 // Docs: https://pickndrop.apidog.io
 
 export type Branch = { name: string; area: string[]; municipality: string; district: string };
-export type PndDetails = { status: string; delivery_amount: number; cod_amount: number; status_logs: { timestamp: string; status: string }[] };
+export type PndDetails = { status: string; delivery_amount: number; cod_amount: number; status_logs: { timestamp: string; status: string }[]; raw: Record<string, unknown> };
+
+/** Every status word in a Pick & Drop reply: the top status (often just "Open"), each entry of its
+ *  history, and "delivered" when it has a delivery date. The database picks the furthest step. */
+export function pndStatuses(d: PndDetails): string[] {
+  const out = new Set<string>();
+  const add = (v: unknown) => { if (typeof v === "string" && v.trim() && v.length < 120) out.add(v.trim()); };
+  add(d.status);
+  const walk = (v: unknown, depth = 0): void => {
+    if (depth > 4 || v == null) return;
+    if (Array.isArray(v)) v.forEach((x) => walk(x, depth + 1));
+    else if (typeof v === "object") for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (/status|state|event|title|remark|description|activity/i.test(k)) add(x);
+      if (typeof x === "object") walk(x, depth + 1);
+    }
+  };
+  for (const [k, v] of Object.entries(d.raw)) {
+    if (/log|history|timeline|track|event|status/i.test(k)) { add(v); walk(v); }
+  }
+  if (typeof d.raw.delivered_date === "string" && /\d/.test(d.raw.delivered_date)) out.add("delivered");
+  return [...out];
+}
 
 export function pndConfig() {
   // Trimmed, so a stray space, new line or end slash pasted into Vercel does no harm
@@ -111,7 +132,7 @@ export async function pndDetails(ref: string): Promise<PndDetails | null> {
   const data = await call(`/api/method/logi360.api.get_order_details?order_id=${encodeURIComponent(ref)}`);
   const d = Array.isArray(data) ? data[0] : null;
   if (!d) return null;
-  return { status: d.status, delivery_amount: Math.round(Number(d.delivery_amount) || 0), cod_amount: Math.round(Number(d.cod_amount) || 0), status_logs: d.status_logs ?? [] };
+  return { status: d.status, delivery_amount: Math.round(Number(d.delivery_amount) || 0), cod_amount: Math.round(Number(d.cod_amount) || 0), status_logs: Array.isArray(d.status_logs) ? d.status_logs : [], raw: d };
 }
 
 export type NewParcel = {

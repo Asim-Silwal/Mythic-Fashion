@@ -339,3 +339,17 @@ test("customers are remembered from orders and kept after an order is deleted", 
   c = (await s.db.query("select orders from customers")).rows;
   assert.equal(c.length, 1);
 });
+
+test("Pick & Drop: status history is read, the furthest step wins", async () => {
+  const s = await setup();
+  const a = await s.order();
+  await s.db.query("select record_pnd_shipment($1,'ABC-9','ME-9','','B','A',150,false)", [a]);
+  const all = async (list) => (await s.db.query("select pnd_sync_all($1,$2,'{}'::jsonb) r", [a, list])).rows[0].r;
+  assert.equal(await all(["Open", "Pickup Assigned"]), "delivery_processed");
+  assert.equal(await all(["Open", "Pickup Completed!"]), "picked_up");
+  assert.equal(await all(["Open", "Package Pickup Success", "Delivered"]), "delivered");
+  const step = async (t) => (await s.db.query("select pnd_step($1) r", [t])).rows[0].r;
+  assert.equal(await step("package_pickup_1st_attempt_failed"), null);
+  assert.equal(await step("waiting_for_drop_off"), null);
+  assert.equal(await step("Out For Delivery"), "picked_up");
+});
