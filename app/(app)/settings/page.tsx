@@ -42,11 +42,11 @@ export default async function Settings() {
         <section className="card space-y-3" aria-labelledby="sync-title">
           <h2 id="sync-title">Pick &amp; Drop status updates</h2>
           <p className="text-soft">Once set up, Pick &amp; Drop tells the app when a parcel is picked up, delivered or returned, and the order moves by itself. Delivered COD cash shows as ready to withdraw.</p>
-          <CopyField label="Webhook URL" path={`/api/pnd/webhook?key=${shop.pnd_webhook_key}`} />
+          <CopyField label="Webhook URL" path={`/api/pnd/webhook?key=${shop.pnd_webhook_key}`} secret="key=" />
           <ol className="list-decimal space-y-1 pl-5 text-sm text-soft">
-            <li>In your Pick &amp; Drop dashboard, open <strong className="text-ink">Developer Tools → Webhook</strong>.</li>
-            <li>Paste this address as the Webhook URL. For the secret, type any word you like.</li>
-            <li>Choose <strong className="text-ink">All</strong> statuses, then save.</li>
+            <li>In your Pick &amp; Drop dashboard, open <strong className="text-ink">Webhook Integration</strong>.</li>
+            <li>Under Status Change Event Webhook, paste this address as the <strong className="text-ink">Base URL</strong>. For the Webhook Secret, type any word you like.</li>
+            <li>Switch it from Disabled to on, then press <strong className="text-ink">Save</strong>.</li>
           </ol>
           <p className="text-sm text-soft">Keep this address private: it can move your orders. Orders also update when you open them.</p>
         </section>
