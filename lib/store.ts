@@ -21,7 +21,7 @@ export type Catalog = {
 
 /** Everything the shop pages show, read once per request */
 export const getCatalog = cache(async (): Promise<Catalog> => {
-  const { data, error } = await (await db()).rpc("shop_catalog", { p_preview: true });
+  const { data, error } = await (await db()).rpc("shop_catalog", { p_preview: false });
   if (error || !data) throw new Error("The shop could not load. Please try again.");
   return data as Catalog;
 });

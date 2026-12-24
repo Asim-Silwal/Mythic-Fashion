@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eye, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { Snow, SnowToggle } from "@/components/store/snow";
 import { CartButton, CartProvider } from "@/components/store/cart";
 import { LangProvider, LangSwitch } from "@/components/store/lang";
@@ -19,19 +19,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The shop always uses the light look, whatever the owner chose for the app
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const [{ shop, products, preview }, { lang, t, money }] = await Promise.all([getCatalog(), getT()]);
+  const [{ shop, products }, { lang, t, money }] = await Promise.all([getCatalog(), getT()]);
   const name = shop.name || "Mythic Essentials";
   const nav = [["/shop", t("shopAll")], ["/shop/ladies", t("ladies")], ["/shop/men", t("men")]] as const;
   return (
     <div data-theme="light" data-shop lang={lang} className="flex min-h-dvh flex-col bg-paper text-ink" style={{ colorScheme: "light" }}>
       <LangProvider lang={lang}>
       <CartProvider products={products} freeMin={shop.free_delivery_min}>
-        {preview && (
-          <p className="flex items-center justify-center gap-2 bg-sun-soft px-4 py-2 text-center text-sm text-sun-ink">
-            <Eye className="size-4 shrink-0" aria-hidden="true" />
-            <span><span className="hidden sm:inline">{t("preview")} </span><span className="sm:hidden">{t("previewShort")} </span><Link href="/app/products" className="font-semibold underline underline-offset-2">{t("manageProducts")}</Link></span>
-          </p>
-        )}
         <p className="bg-sun px-4 py-2 text-center text-sm font-semibold text-on-sun">
           <span className="sm:hidden">{t("topBarShort", { min: money(shop.free_delivery_min) })}</span>
           <span className="hidden sm:inline">{t("topBar", { min: money(shop.free_delivery_min) })} <span aria-hidden="true" className="mx-1.5 text-sun-ink">/</span> {t("topBarCod")}</span>
