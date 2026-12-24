@@ -1,0 +1,6 @@
+allowBuilds:
+  '@astryxdesign/cli': false
+  '@astryxdesign/core': false
+minimumReleaseAgeExclude:
+  - '@astryxdesign/core@0.7.34'
+  - '@astryxdesign/cli@0.7.34'

@@ -16,13 +16,13 @@ const when = (at: string, lang: Lang) => new Date(at).toLocaleDateString(lang ==
 /** Real reviews from delivered orders, approved by the shop */
 export function ReviewList({ reviews, lang = "en" }: { reviews: ShopReview[]; lang?: Lang }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+    <ul className="columns-[19rem] gap-12">
       {reviews.map((r) => (
-        <li key={r.id} className="flex flex-col gap-3 rounded-[1.25rem] bg-card p-5 shadow-[var(--shadow)]">
+        <li key={r.id} className="mb-10 flex break-inside-avoid flex-col gap-3 border-t border-line pt-5">
           <Stars n={r.rating} />
-          {r.body && <p className="whitespace-pre-line">{r.body}</p>}
-          {r.photo && <img src={photoUrl(r.photo)} alt={translate(lang, "photoFrom", { name: r.name })} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />}
-          <p className="mt-auto text-sm text-soft"><span className="font-semibold text-ink">{r.name}</span>{r.area && ` · ${r.area}`} · {when(r.at, lang)}</p>
+          {r.body && <p className="figure whitespace-pre-line text-xl leading-snug">{r.body}</p>}
+          {r.photo && <img src={photoUrl(r.photo)} alt={translate(lang, "photoFrom", { name: r.name })} loading="lazy" className="aspect-[4/3] w-full rounded-sm object-cover" />}
+          <p className="text-sm text-soft"><span className="font-semibold text-ink">{r.name}</span>{r.area && ` · ${r.area}`} · {when(r.at, lang)}</p>
         </li>
       ))}
     </ul>

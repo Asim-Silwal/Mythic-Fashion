@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Loader2, ShoppingBag, Tag, X } from "lucide-react";
+import { Banknote, Loader2, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
@@ -9,6 +9,7 @@ import { AreaField } from "@/components/area-field";
 import { uuid } from "@/lib/format";
 import { photoUrl } from "@/lib/shop";
 import { freeGap, useCart } from "./cart";
+import { EmptyBasket } from "./figures";
 import { useT } from "./lang";
 
 type Delivery = { state: "none" } | { state: "loading" } | { state: "error"; message: string }
@@ -76,12 +77,12 @@ export function Checkout({ phone }: { phone: string }) {
     });
   }
 
-  if (!ready) return <div className="h-96 rounded-[1.25rem] bg-card" aria-label={t("loadingCart")} />;
+  if (!ready) return <div className="h-96 rounded-2xl border border-line bg-card" aria-label={t("loadingCart")} />;
   if (!lines.length) return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[1.25rem] bg-card px-6 py-12 text-center shadow-[var(--shadow)]">
-      <span className="grid size-14 place-items-center rounded-full bg-brand-soft text-brand-ink"><ShoppingBag className="size-7" aria-hidden="true" /></span>
-      <p className="text-soft">{t("emptyCheckout")}</p>
-      <Link href="/shop" className="btn-main">{t("shopSocks")}</Link>
+    <div className="flex flex-col items-center pt-4 text-center">
+      <div className="figure-line w-60" aria-hidden="true"><EmptyBasket tabIndex={-1} /></div>
+      <p className="text-lg text-soft">{t("emptyCheckout")}</p>
+      <Link href="/shop" className="btn-main mt-5">{t("shopSocks")}</Link>
     </div>
   );
 
@@ -94,7 +95,7 @@ export function Checkout({ phone }: { phone: string }) {
 
   return (
     <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
-      <section aria-labelledby="who" className="space-y-5 rounded-[1.25rem] bg-card p-5 shadow-[var(--shadow)] md:p-6">
+      <section aria-labelledby="who" className="space-y-5 rounded-2xl border border-line bg-card p-5 md:p-6">
         <h2 id="who" className="text-xl">{t("where")}</h2>
         <label className="block"><span className="label">{t("yourName")}</span>
           <input name="name" className={field} autoComplete="name" required minLength={2} maxLength={80} /></label>
@@ -113,7 +114,7 @@ export function Checkout({ phone }: { phone: string }) {
         </details>
       </section>
 
-      <section aria-labelledby="summary" className="space-y-4 rounded-[1.25rem] bg-card p-5 shadow-[var(--shadow)] md:p-6 lg:sticky lg:top-24">
+      <section aria-labelledby="summary" className="space-y-4 rounded-2xl border border-line bg-card p-5 md:p-6 lg:sticky lg:top-24">
         <h2 id="summary" className="text-xl">{t("yourOrder")}</h2>
         <ul className="space-y-3">
           {lines.map((l) => {
@@ -155,7 +156,7 @@ export function Checkout({ phone }: { phone: string }) {
         <p className="flex items-center gap-2 text-sm text-soft"><Banknote className="size-5 shrink-0 text-brand-ink" aria-hidden="true" />{t("codNote")}</p>
         {error && <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-3 text-sm font-medium text-bad">{error}</p>}
         <button className="btn-sun min-h-14 w-full text-lg" disabled={sending || !canPlace}>
-          {sending ? <><Loader2 className="size-5 animate-spin" aria-hidden="true" />{t("placing")}</> : t("placeOrder")}
+          {sending ? <><Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("placing")}</> : t("placeOrder")}
         </button>
         {!canPlace && delivery.state !== "loading" && <p className="text-center text-sm text-soft">{delivery.state === "ok" ? t("notOnline") : t("chooseToSee")}</p>}
         {delivery.state === "ok" && charge === null && !free && phone && <a href={`tel:${phone}`} className="btn-plain w-full">{t("callToOrder", { phone })}</a>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -7,6 +8,7 @@ import { photoUrl } from "@/lib/shop";
 import { useSheetDrag } from "@/lib/sheet-drag";
 import type { StoreColour, StoreProduct } from "@/lib/store";
 import { useT } from "./lang";
+import { ShopTheme } from "./theme";
 
 type Saved = { p: string; c: string; q: number };
 export type Line = { product: StoreProduct; colour: StoreColour; qty: number; key: string };
@@ -114,16 +116,12 @@ export function CartProvider({ products, freeMin, children }: { products: StoreP
 export function FreeBar({ subtotal, freeMin }: { subtotal: number; freeMin: number }) {
   const { t, money } = useT();
   const gap = freeGap(subtotal, freeMin);
-  const pct = Math.min(100, Math.round((subtotal / Math.max(1, freeMin)) * 100));
   return (
     <div>
       <p className="font-semibold">
         {gap === null ? <span className="text-good">{t("gotFree")}</span> : t("away", { gap: money(gap) })}
       </p>
-      <div role="progressbar" aria-label={t("progress")} aria-valuemin={0} aria-valuemax={freeMin} aria-valuenow={Math.min(subtotal, freeMin)}
-        className="mt-2 h-2.5 overflow-hidden rounded-full bg-sunken">
-        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: gap === null ? "var(--viz-profit)" : "var(--viz-ads)" }} />
-      </div>
+      <ShopTheme><ProgressBar label={t("progress")} isLabelHidden value={Math.min(subtotal, freeMin)} max={Math.max(1, freeMin)} variant={gap === null ? "success" : "warning"} className="mt-2" /></ShopTheme>
       <p className="mt-1.5 text-xs text-soft">{t("freeNote", { min: money(freeMin) })}</p>
     </div>
   );

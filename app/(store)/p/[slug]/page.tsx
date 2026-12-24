@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { Crumbs } from "@/components/store/crumbs";
 import { ProductDetail, ProductGrid } from "@/components/store/product";
 import { average, ReviewList, Stars } from "@/components/store/reviews";
 import { rs } from "@/lib/format";
+import { ProductFeature } from "@/components/store/product-feature";
 import { photoUrl } from "@/lib/shop";
 import { getCatalog } from "@/lib/store";
 import { getT } from "@/lib/lang-server";
@@ -35,15 +36,16 @@ export default async function ProductPage({ params }: Props) {
   const mine = reviews.filter((r) => r.products.includes(p.id));
   const more = products.filter((x) => x.id !== p.id).slice(0, 4);
   return (
-    <div className="shop-wrap space-y-12 pt-5 md:pt-8">
+    <div className="shop-wrap space-y-20 pt-6 md:space-y-32 md:pt-10">
       <div>
-        <Link href="/shop" className="-ml-1 mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-soft hover:text-ink"><ChevronLeft className="size-5" aria-hidden="true" />{t("allSocks")}</Link>
+        <Crumbs label={t("footerShop")} current={p.name} trail={[{ href: "/shop", name: t("allSocks") },
+          ...(p.category === "ladies" || p.category === "men" ? [{ href: `/shop/${p.category}`, name: t(p.category) }] : [])]} />
         <ProductDetail p={p} />
       </div>
       {mine.length > 0 && (
         <section aria-labelledby="reviews">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <h2 id="reviews" className="text-[1.75rem] font-bold">{t("reviewsTitle")}</h2>
+            <h2 id="reviews" className="shop-h2">{t("reviewsTitle")}</h2>
             <p className="flex items-center gap-2 text-soft"><Stars n={average(mine)} /><span className="tabular-nums">{t("fromReviews", { avg: deva(lang, average(mine).toFixed(1)), n: mine.length, reviews: mine.length === 1 ? t("review") : t("reviewsWord") })}</span></p>
           </div>
           <ReviewList reviews={mine} lang={lang} />
@@ -51,8 +53,8 @@ export default async function ProductPage({ params }: Props) {
       )}
       {more.length > 0 && (
         <section aria-labelledby="more">
-          <h2 id="more" className="mb-4 text-[1.75rem] font-bold">{t("alsoLike")}</h2>
-          <ProductGrid products={more} />
+          <h2 id="more" className="shop-h2 mb-6">{t("alsoLike")}</h2>
+          {more.length < 3 ? <div className="space-y-20">{more.map((x) => <ProductFeature key={x.id} p={x} />)}</div> : <ProductGrid products={more} />}
         </section>
       )}
     </div>
