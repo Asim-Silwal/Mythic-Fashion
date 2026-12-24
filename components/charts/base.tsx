@@ -25,15 +25,20 @@ export function ticks(min: number, max: number) {
   return out;
 }
 
-const H = 240, TOP = 10, BOTTOM = 26, LEFT = 44;
+const TOP = 10, BOTTOM = 26, LEFT = 44;
 
 /** Axes plus hover, touch and arrow-key selection, shared by the column and line charts */
-export function Frame({ count, labels, min, max, active, onActive, describe, title, children }: {
+export function Frame({ count, labels, min, max, active, onActive, describe, title, tip, height: H = 240, children }: {
   count: number; labels: string[]; min: number; max: number; active: number; onActive: (i: number) => void;
   describe: string; title: string;
+  /** Shown beside the column under the pointer */
+  tip?: ReactNode;
+  height?: number;
   children: (g: { x: (i: number) => number; y: (v: number) => number; band: number }) => ReactNode;
 }) {
   const [ref, width] = useWidth();
+  const [hot, setHot] = useState(false);
+  const right = active < count / 2;
   const values = ticks(min, max), lo = values[0], hi = values[values.length - 1];
   const band = Math.max(0, width - LEFT) / count;
   const x = (i: number) => LEFT + band * (i + 0.5);
@@ -50,10 +55,10 @@ export function Frame({ count, labels, min, max, active, onActive, describe, tit
     onActive(Math.max(0, Math.min(count - 1, to)));
   };
   return (
-    <div ref={ref} style={{ height: H }}>
+    <div ref={ref} className="relative" style={{ height: H }}>
       {width > 0 && (
         <svg width={width} height={H} role="slider" tabIndex={0} aria-label={title} aria-valuemin={1} aria-valuemax={count} aria-valuenow={active + 1} aria-valuetext={describe}
-          className="block touch-pan-y select-none rounded-lg" onPointerMove={point} onPointerDown={point} onKeyDown={key}>
+          className="block touch-pan-y select-none rounded-lg" onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)} onPointerMove={point} onPointerDown={point} onKeyDown={key}>
           {values.map((v) => (
             <g key={v}>
               <line x1={LEFT} x2={width} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--viz-base)" : "var(--viz-grid)"} />
@@ -66,6 +71,9 @@ export function Frame({ count, labels, min, max, active, onActive, describe, tit
             <text key={i} x={Math.min(x(i), width - 20)} y={H - 6} textAnchor="middle" className={`text-xs ${i === active ? "fill-ink font-semibold" : "fill-soft"}`}>{l}</text>
           ))}
         </svg>
+      )}
+      {tip && hot && width > 0 && (
+        <div aria-hidden="true" className="pointer-events-none absolute top-2 z-10 w-max max-w-52 rounded-xl border border-line bg-card px-3 py-2 text-sm" style={{ left: x(active) + (right ? band / 2 + 8 : -band / 2 - 8), transform: right ? undefined : "translateX(-100%)", boxShadow: "var(--sheet-shadow)" }}>{tip}</div>
       )}
     </div>
   );
@@ -94,7 +102,7 @@ export function AsTable({ head, rows }: { head: string[]; rows: (string | number
 export function Toggle<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="max-w-full overflow-x-auto" style={{ scrollbarWidth: "none" }}>
-      <div className="seg" role="group" aria-label={label}>
+      <div className="seg w-max" role="group" aria-label={label}>
         {options.map(([v, text]) => <button key={v} type="button" className="whitespace-nowrap" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
       </div>
     </div>

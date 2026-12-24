@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { MIN_PASSWORD, RESET_COOKIE } from "@/lib/reset";
 import { db } from "@/lib/supabase";
 import { orderNo } from "@/lib/format";
 import { pushReady, sendPush } from "@/lib/push";
@@ -42,7 +44,28 @@ async function save(work: (d: Db) => PromiseLike<Reply>): Promise<Result> {
 export async function signIn(_: Result, f: FormData): Promise<Result> {
   const { error } = await (await db()).auth.signInWithPassword({ email: text(f, "email"), password: String(f.get("password") ?? "") });
   if (error) return { error: error.status === 400 ? "Email or password is wrong." : "Could not sign in. Check your connection, then try again." };
-  redirect("/app/orders");
+  redirect("/app/dashboard");
+}
+
+/** Emails a link that lets the owner choose a new password. The reply never says whether the email has an account. */
+export async function requestReset(_: Result, f: FormData): Promise<Result> {
+  const h = await headers();
+  const origin = h.get("origin") ?? `https://${h.get("host")}`;
+  const { error } = await (await db()).auth.resetPasswordForEmail(text(f, "email"), { redirectTo: `${origin}/login/reset` });
+  if (error?.status === 429) return { error: "Too many tries. Wait a few minutes, then try again." };
+  if (error && (error.status ?? 500) >= 500) return { error: "Could not send the email. Check your connection, then try again." };
+  return { ok: Date.now() };
+}
+
+export async function setPassword(_: Result, f: FormData): Promise<Result> {
+  const jar = await cookies();
+  if (!jar.has(RESET_COOKIE)) return { error: "This took too long. Ask for a new link, then try again." };
+  const password = String(f.get("password") ?? "");
+  if (password.length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` };
+  const { error } = await (await db()).auth.updateUser({ password });
+  if (error) return { error: error.code === "same_password" ? "That is your current password. Choose a different one." : error.code === "weak_password" ? "That password is too easy to guess. Try a longer one." : "Could not save the password. Ask for a new link, then try again." };
+  jar.delete(RESET_COOKIE);
+  redirect("/app/dashboard");
 }
 
 export async function signOut() {

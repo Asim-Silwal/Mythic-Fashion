@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
+import { toast } from "./toaster";
 import type { Result } from "@/app/actions";
 import { uuid } from "@/lib/format";
 import { useSheetDrag } from "@/lib/sheet-drag";
@@ -28,6 +29,7 @@ export function ActionForm({ action, children, submit, busy = "Saving…", submi
   // Fold the section away as soon as the save succeeds: the page refresh that follows may rebuild this form
   const [state, run, pending] = useActionState(async (prev: Result, data: FormData) => {
     const r = await action(prev, data);
+    if (r.ok && !done) toast("Saved");
     if (r.ok && closeOnDone) form.current?.closest("details")?.removeAttribute("open");
     return r;
   }, {});
