@@ -1,0 +1,119 @@
+/* The sign-in scene: a pair of socks stands on the words, and the form hangs beside it on a swing tag.
+   One look in light and dark mode. --x and --y follow the pointer, from -0.5 to 0.5. */
+html:has(.step) { scrollbar-gutter: auto; background: #0b1f18; }
+.step {
+  --x: 0; --y: 0; --slow: 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  --size: min(16.5vw, 31dvh); --ground: calc(6.25rem + var(--size) * 0.555);
+  position: relative; isolation: isolate; display: grid; min-height: 100dvh; overflow: hidden; color: #f3f8f5;
+  background: radial-gradient(75% 90% at calc(36% + var(--x) * 8%) 30%, #1f5a44 0%, #12392c 48%, #0b1f18 100%);
+}
+/* Rows of knit stitches, with a brighter copy that shows only where the light falls */
+.step-knit { position: absolute; inset: -2rem; z-index: -2; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='22'%3E%3Cg fill='none' stroke='%23dff3e8' stroke-width='7' stroke-linecap='round'%3E%3Cpath d='M4.5 3.5 10.5 17M23.5 3.5 17.5 17'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 28px 22px; opacity: 0.035; transform: translate(calc(var(--x) * -10px), calc(var(--y) * -10px)); transition: transform var(--slow); }
+.step-lit { opacity: 0.1; mask-image: radial-gradient(28rem circle at calc(50% + var(--x) * 100%) calc(50% + var(--y) * 100%), #000, transparent); }
+
+.step-logo { position: absolute; left: clamp(1.25rem, 3.4vw, 3rem); top: clamp(1.25rem, 3.4vw, 2.5rem); z-index: 3; width: clamp(5rem, 8vw, 7.5rem); height: auto; }
+
+.step-scene { position: absolute; inset: 0; pointer-events: none; }
+.step-words {
+  position: absolute; left: clamp(1.25rem, 3.4vw, 3rem); bottom: 6.25rem; margin: 0; white-space: nowrap; color: #f4ead6;
+  font-family: var(--font-warm), Georgia, serif; font-weight: 500; font-size: calc(var(--size) * min(1, 7.6 / var(--n))); line-height: 0.92; letter-spacing: -0.045em; font-variation-settings: "SOFT" 100;
+  transform: translate(calc(var(--x) * 12px), calc(var(--y) * 6px)); transition: transform var(--slow);
+}
+.step-words span { display: inline-block; animation: letter 800ms calc(120ms + var(--i) * 45ms) cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes letter { from { opacity: 0; transform: translateY(0.35em); } }
+
+/* Taller than the space above the words, so the legs always reach past the top edge */
+.step-feet { position: absolute; left: clamp(6rem, 12vw, 13rem); bottom: var(--ground); height: calc(100dvh - var(--ground) + 1.5rem); transform: translateY(-108%); visibility: hidden; transition: transform 700ms cubic-bezier(0.55, 0, 0.8, 0.4), visibility 0s 700ms; }
+.step-feet[data-on="true"] { transform: none; visibility: visible; transition: transform 900ms 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; animation: step-down 1000ms 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes step-down { from { transform: translateY(-108%); } }
+.step-feet::after { content: ""; position: absolute; z-index: -1; left: 14%; right: 6%; bottom: -2%; height: 12%; border-radius: 50%; background: rgb(3 14 9 / 0.6); filter: blur(22px); }
+.step-feet img { display: block; width: auto; max-width: none; height: 100%; transform: translate(calc(var(--x) * -34px), calc(var(--y) * -10px)); transition: transform var(--slow); }
+
+.step-foot { position: absolute; left: clamp(1.25rem, 3.4vw, 3rem); right: 38rem; bottom: 1.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 2rem; font-size: 0.9375rem; color: #c9ddd3; }
+.step-pick { display: flex; align-items: center; }
+.step-pick span { margin-right: 0.5rem; }
+.step-pick button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 50%; }
+.step-pick i { width: 1.25rem; height: 1.25rem; border-radius: 50%; box-shadow: 0 0 0 2px #14402f, 0 0 0 3px rgb(243 248 245 / 0.35); transition: box-shadow 200ms, transform 200ms; }
+.step-pick button:hover i { transform: scale(1.12); }
+.step-pick [aria-pressed="true"] i { box-shadow: 0 0 0 3px #14402f, 0 0 0 5px #ffb71b; }
+
+/* The swing tag, hung from the top edge by a cord. It swings in once, and jolts when the password is wrong. */
+.tag-hang { position: relative; z-index: 2; justify-self: end; align-self: center; width: min(28.5rem, 40vw); margin: 5.5rem clamp(1.5rem, 6vw, 6rem) 2.5rem 0; }
+.tag {
+  --cut: 2.5rem; position: relative; color: var(--ink); transform-origin: 50% -22rem;
+  filter: drop-shadow(0 28px 36px rgb(2 12 8 / 0.5)); animation: swing 1500ms 150ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+}
+.tag::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f7f0e3; border-radius: 1.25rem; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
+/* cord */
+.tag::after { content: ""; position: absolute; left: calc(50% - 1.5px); bottom: calc(100% - 2.4rem); width: 3px; height: 100dvh; border-radius: 2px; background: repeating-linear-gradient(170deg, #ffb71b 0 5px, #c98406 5px 8px); }
+.tag-hole { position: absolute; left: 50%; top: 1.5rem; width: 1.875rem; height: 1.875rem; margin-left: -0.9375rem; border-radius: 50%; border: 6px solid #d9c7a4; background: #14402f; }
+@keyframes swing { 0% { opacity: 0; transform: translateY(-3rem) rotate(5deg); } 35% { opacity: 1; transform: rotate(-2.2deg); } 60% { transform: rotate(1.1deg); } 82% { transform: rotate(-0.4deg); } }
+.tag:has(form [role="alert"]):not(:has(.tag-button:disabled)) { animation: jolt 520ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+@keyframes jolt { 20% { transform: rotate(1.3deg); } 45% { transform: rotate(-1deg); } 70% { transform: rotate(0.5deg); } }
+
+.tag-body { padding: 5rem clamp(1.5rem, 3vw, 2.75rem) 2rem; }
+.tag-body > * { animation: letter-in 600ms 350ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.tag-body > :nth-child(2) { animation-delay: 430ms; } .tag-body > :nth-child(n + 3) { animation-delay: 510ms; }
+@keyframes letter-in { from { opacity: 0; transform: translateY(12px); } }
+.tag-title { margin-bottom: 1.75rem; }
+.tag-title h1 { font-size: clamp(2.125rem, 3vw, 2.75rem); line-height: 1.05; text-wrap: balance; }
+.tag-title p { margin-top: 0.625rem; color: var(--soft); }
+.tag-form { display: grid; gap: 0.875rem; }
+
+.tag-field { position: relative; }
+.tag-field input { width: 100%; height: 4rem; padding: 1.5rem 1.125rem 0.375rem; border: 1.5px solid #cbb994; border-radius: 0.875rem; background: #fffdf8; color: var(--ink); font-size: 1.0625rem; transition: border-color 200ms, box-shadow 200ms; }
+.tag-field input.pr-14 { padding-right: 3.5rem; }
+.tag-field input:hover { border-color: #8f8060; }
+.tag-field input:focus { outline: none; border-color: #12392c; box-shadow: 0 0 0 1px #12392c, 0 0 0 5px rgb(255 183 27 / 0.42); }
+.tag-field input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 0 0 0 4rem #fff6dc; }
+.tag-field label { position: absolute; left: 1.2rem; top: 1.25rem; transform-origin: left top; font-size: 1.0625rem; line-height: 1.5rem; color: var(--soft); pointer-events: none; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms; }
+.tag-field input:is(:focus, :not(:placeholder-shown)) + label { transform: translateY(-0.75rem) scale(0.78); color: #12392c; }
+.tag-field input:-webkit-autofill + label { transform: translateY(-0.75rem) scale(0.78); color: #12392c; }
+.tag-field button { position: absolute; right: 0.375rem; top: 0.625rem; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 0.625rem; color: var(--soft); transition: color 150ms, background-color 150ms; }
+.tag-field button:hover { color: #12392c; background: #f1e7d2; }
+
+/* A stitched label for a button. While it works, the stitches run round it. */
+.tag-button {
+  --bx: 0px; --by: 0px; position: relative; display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; height: 4rem; margin-top: 0.25rem; border-radius: 0.875rem;
+  background: #ffb71b; color: #2a1b00; font-size: 1.125rem; font-weight: 650; box-shadow: 0 10px 22px -12px rgb(122 74 0 / 0.75);
+  transform: translate(var(--bx), var(--by)); transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms, box-shadow 200ms;
+}
+.tag-button::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 0.625rem; pointer-events: none; opacity: 0.55;
+  background: linear-gradient(90deg, #7a4a00 60%, transparent 0) 0 0 / 12px 1.5px repeat-x, linear-gradient(90deg, #7a4a00 60%, transparent 0) 0 100% / 12px 1.5px repeat-x, linear-gradient(#7a4a00 60%, transparent 0) 0 0 / 1.5px 12px repeat-y, linear-gradient(#7a4a00 60%, transparent 0) 100% 0 / 1.5px 12px repeat-y;
+}
+.tag-button:hover { background: #ffc440; box-shadow: 0 16px 28px -12px rgb(122 74 0 / 0.85); }
+.tag-button:hover::after, .tag-button:disabled::after { opacity: 1; animation: stitch 700ms linear infinite; }
+.tag-button:active { transform: translate(var(--bx), calc(var(--by) + 2px)) scale(0.985); transition-duration: 90ms; }
+.tag-button:disabled { cursor: progress; }
+.tag-arrow { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tag-button:hover .tag-arrow { transform: translateX(5px); }
+@keyframes stitch { to { background-position: 12px 0, -12px 100%, 0 -12px, 100% 12px; } }
+
+.tag-end { margin-top: 0.875rem; font-size: 0.875rem; color: var(--soft); }
+.tag-end a { display: inline-flex; min-height: 2.75rem; align-items: center; font-weight: 600; font-size: 0.9375rem; color: #12392c; text-decoration: underline; text-decoration-color: #e09d10; text-decoration-thickness: 2px; text-underline-offset: 5px; transition: text-decoration-color 150ms; }
+.tag-end a:hover { text-decoration-color: #12392c; }
+.step :is(a, button):focus-visible { outline: 3px solid #12392c; outline-offset: 3px; }
+.step-pick button:focus-visible { outline-color: #ffb71b; outline-offset: -1px; }
+
+/* Phones, tablets and squarish windows: the pair walks in at the top and the tag hangs over the lower part */
+@media (max-width: 63.99rem), (max-aspect-ratio: 29/20) {
+  .step { --size: min(21vw, 9rem); --drop: clamp(16rem, 36dvh, 30rem); display: block; }
+  .step-scene { --low: max(0.75rem, var(--size) * 0.24); inset: 0 max(0px, 50% - 15.5rem) auto; height: var(--drop); }
+  .step-words { bottom: var(--low); }
+  .step-feet { left: min(26vw, 10rem); bottom: calc(var(--low) + var(--size) * 0.555); height: calc(var(--drop) - var(--low) - var(--size) * 0.555 + 1rem); }
+  .tag-hang { width: min(28.5rem, 100% - 2rem); margin: 0 auto; padding: calc(var(--drop) + 0.25rem) 0 1rem; }
+  .tag::after, .step-pick { display: none; }
+  .tag-body { padding: 3.5rem 1.375rem 1.125rem; }
+  .tag-hole { top: 0.875rem; }
+  .tag-title { margin-bottom: 1.125rem; }
+  .tag-title p { margin-top: 0.375rem; }
+  .tag-field input, .tag-button { height: 3.75rem; }
+  .tag-field label { top: 1.125rem; } .tag-field button { top: 0.5rem; }
+  .tag-end { margin-top: 0.25rem; }
+  .step-foot { position: relative; inset: auto; justify-content: center; padding: 0 1rem 1.25rem; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step *, .step *::before, .step *::after { animation: none !important; transition: none !important; }
+}

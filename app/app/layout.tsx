@@ -1,10 +1,12 @@
-import { Nav } from "@/components/nav";
+import { cookies } from "next/headers";
+import { Shell } from "@/components/shell";
+import { prefCookie } from "@/lib/prefs";
+import { db } from "@/lib/supabase";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const d = await db();
+  const [{ data: shop }, { data: login }, jar] = await Promise.all([d.from("businesses").select("name").limit(1).maybeSingle(), d.auth.getClaims(), cookies()]);
   return (
-    <>
-      <Nav />
-      <main className="px-4 pb-32 pt-5 md:pl-68 md:pr-8 md:pb-12 md:pt-8"><div className="mx-auto max-w-6xl">{children}</div></main>
-    </>
+    <Shell shop={{ name: shop?.name ?? "Mythic Essentials", email: login?.claims.email ?? "" }} folded={jar.get(prefCookie("nav"))?.value === "small"}>{children}</Shell>
   );
 }

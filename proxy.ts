@@ -23,7 +23,8 @@ export async function proxy(req: NextRequest) {
   const user = data?.claims?.sub;
   const path = req.nextUrl.pathname;
   const onLogin = path === "/login";
-  if (!user && !onLogin && !isShop(path)) return go("/login");
+  const open = onLogin || path === "/login/forgot" || path === "/login/reset"; // asking for, and opening, a password reset link
+  if (!user && !open && !isShop(path)) return go("/login");
   if (user && onLogin) return go("/app/dashboard");
   return res;
 

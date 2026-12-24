@@ -8,12 +8,12 @@
 /* Pine and marigold (saipatri). Every colour in the app comes from these names. */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --paper: #f2f5f2; --card: #ffffff; --sunken: #eaefeb; --ink: #14211b; --soft: #55645c; --line: #dce4de;
+  --paper: #f2f5f2; --card: #ffffff; --side: #ffffff; --sunken: #eaefeb; --ink: #14211b; --soft: #55645c; --line: #dce4de;
   --brand: #12392c; --on-brand: #ffffff; --brand-ink: #14553f; --brand-soft: #e1ede6;
   --hero: #12392c; --on-hero: #f3f8f5; --hero-soft: #a9c7ba; --hero-line: #2a5544;
   --sun: #ffb71b; --sun-hover: #ffc547; --on-sun: #2a1b00; --sun-soft: #fff0cb; --sun-ink: #7a4a00;
   --good: #12704a; --good-soft: #dcf2e6; --bad: #b53420; --bad-soft: #fce6e0;
-  --viz-profit: #1f8a5b; --viz-ads: #f0a400; --viz-loss: #d9482b; --viz-base: #b9c6be; --viz-grid: #e6ece8;
+  --viz-profit: #1f8a5b; --viz-ads: #f0a400; --viz-loss: #d9482b; --money-1: #f0a400; --money-2: #8fa39a; --money-3: #c3cec8; --viz-base: #b9c6be; --viz-grid: #e6ece8;
   --p1: #86bda4; --p2: #5fa385; --p3: #3a7f63; --p4: #1d5a45; --p5: #f0a400; --p6: #ffc95c; --p-dark: #14211b; --p-light: #ffffff;
   --shadow: 0 1px 2px rgb(20 33 27 / 0.05), 0 8px 24px -16px rgb(20 33 27 / 0.18);
   --glass: rgb(255 255 255 / 0.72); --glass-edge: rgb(20 33 27 / 0.08);
@@ -37,15 +37,15 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --paper: #0c1310; --card: #151f1b; --sunken: #0f1814; --ink: #ecf3ef; --soft: #a0b0a8; --line: #28352f;
+  --paper: #0e1110; --card: #161a18; --side: #121614; --sunken: #101312; --ink: #eef2f0; --soft: #9ba7a1; --line: #252b28;
   --brand: #cfeadb; --on-brand: #0d2018; --brand-ink: #a5d9c0; --brand-soft: #1d3329;
   --hero: #173d30; --on-hero: #f3f8f5; --hero-soft: #a9c7ba; --hero-line: #2f5f4d;
   --sun: #ffb71b; --sun-hover: #ffc547; --on-sun: #2a1b00; --sun-soft: #3a2c0c; --sun-ink: #ffcf6b;
-  --good: #6fd3a3; --good-soft: #173528; --bad: #ff9a86; --bad-soft: #40201a;
-  --viz-profit: #2fa874; --viz-ads: #c98b06; --viz-loss: #e0506a; --viz-base: #4a5b53; --viz-grid: #222e28;
+  --good: #6fd3a3; --good-soft: #173528; --bad: #ef9a88; --bad-soft: #38201b;
+  --viz-profit: #2fa874; --viz-ads: #c98b06; --viz-loss: #cf5f50; --money-1: #c98b06; --money-2: #7d8f87; --money-3: #55655e; --viz-base: #4b5651; --viz-grid: #222725;
   --p1: #c4e6d5; --p2: #93cbb0; --p3: #3f8468; --p4: #2b6650; --p5: #c98b06; --p6: #ffcf6b; --p-dark: #0d2018; --p-light: #ffffff;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
-  --glass: rgb(21 31 27 / 0.72); --glass-edge: rgb(255 255 255 / 0.07);
+  --glass: rgb(22 26 24 / 0.72); --glass-edge: rgb(255 255 255 / 0.07);
   --lg-fill: rgb(30 44 38 / 0.5); --lg-rim: rgb(255 255 255 / 0.22); --lg-shade: rgb(0 0 0 / 0.35);
   --lg-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
   --lens: rgb(207 234 219 / 0.14);
@@ -54,7 +54,7 @@
 }
 
 @theme inline {
-  --color-paper: var(--paper); --color-card: var(--card); --color-sunken: var(--sunken); --color-ink: var(--ink);
+  --color-paper: var(--paper); --color-card: var(--card); --color-side: var(--side); --color-sunken: var(--sunken); --color-ink: var(--ink);
   --color-soft: var(--soft); --color-line: var(--line); --color-brand: var(--brand); --color-on-brand: var(--on-brand);
   --color-brand-ink: var(--brand-ink); --color-brand-soft: var(--brand-soft); --color-hero: var(--hero);
   --color-on-hero: var(--on-hero); --color-hero-soft: var(--hero-soft); --color-hero-line: var(--hero-line);
@@ -114,6 +114,24 @@
   .btn-bad { @apply border border-line bg-card text-bad hover:bg-bad-soft; }
   .field { @apply block min-h-12 w-full rounded-xl border border-line bg-card px-3.5 py-2 text-base text-ink placeholder:text-soft; transition: border-color 160ms; }
   .field:hover { border-color: var(--viz-base); }
+  /* Dashboard: the green performance panel. Everything inside reads its colours from here, in light and dark. */
+  .perf {
+    --ink: var(--on-hero); --soft: #b3cfc3; --line: rgb(255 255 255 / 0.14); --viz-grid: rgb(255 255 255 / 0.08); --viz-base: rgb(255 255 255 / 0.3); --sunken: rgb(255 255 255 / 0.07);
+    --card: #0f2a20; --good: #8fe3bb; --bad: #ffab99; --brand-ink: #d8efe4; --perf-line: #9be8c4;
+    background: var(--hero); color: var(--on-hero);
+  }
+  .perf-tab { color: var(--soft); background: rgb(0 0 0 / 0.2); border-top: 3px solid transparent; transition: background-color 200ms, border-color 200ms; }
+  .perf-tab:hover { background: rgb(0 0 0 / 0.1); }
+  .perf-tab[aria-pressed="true"] { background: transparent; border-top-color: var(--sun); }
+  .perf-tab:focus-visible { outline-offset: -4px; }
+  .perf-in { animation: perf-in 400ms var(--ease-out); }
+  .dash-part { scroll-margin-top: 6.5rem; }
+  .dash-table thead { @apply border-y border-line text-sm text-soft; }
+  .dash-table tbody tr { @apply border-b border-line; transition: background-color 160ms; }
+  .dash-table tbody tr:hover { background: var(--card); }
+  .dash-table :is(td, th) { @apply px-2 font-normal first:pl-0 last:pr-0 md:px-3; }
+  .dash-table td { @apply py-3.5; }
+  .pop-in { animation: pop-in 450ms var(--ease-out); }
   .label { @apply mb-1.5 block text-sm font-semibold tracking-[0.005em]; }
   .money { @apply whitespace-nowrap tabular-nums; }
   .figure { @apply whitespace-nowrap font-display font-bold leading-none tracking-[-0.03em]; }
@@ -362,3 +380,7 @@
   .a5-sheet { max-width: none; aspect-ratio: auto; min-height: calc(210mm - 16mm); break-inside: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+@keyframes perf-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .pop-in, .perf-in { animation: none; } }

@@ -130,7 +130,8 @@ function Website({ p }: { p: Row }) {
   );
 }
 
-export default async function Products() {
+export default async function Products({ searchParams }: { searchParams: Promise<{ product?: string; add?: string }> }) {
+  const { product, add } = await searchParams; // links from the Dashboard open the right part
   const d = await db();
   const [rows, sold] = await Promise.all([
     load<Row[]>(d.from("products").select("*, product_colours(*)").order("active", { ascending: false }).order("sort").order("created_at")),
@@ -141,14 +142,14 @@ export default async function Products() {
   return (
     <div className="space-y-4">
       <Head title="Products" />
-      <details className="group">
+      <details className="group" open={add === "1"}>
         <summary className="btn-main w-full sm:w-auto"><Plus className="size-5 transition-transform group-open:rotate-45" aria-hidden="true" />Add product</summary>
         <div className="card mt-3"><ProductForm /></div>
       </details>
       <ul className="grid gap-4 lg:grid-cols-2 lg:items-start">
         {products.map((p) => (
-          <li key={p.id}>
-            <details className={`card group/p ${p.active ? "" : "opacity-80"}`}>
+          <li key={p.id} id={`p-${p.id}`}>
+            <details open={p.id === product} className={`card group/p ${p.active ? "" : "opacity-80"}`}>
               <summary className="press -m-2 flex items-center gap-3 rounded-2xl p-2">
                 {p.photos[0]
                   ? <img src={photoUrl(p.photos[0])} alt="" className="size-14 shrink-0 rounded-2xl object-cover" />
@@ -168,7 +169,7 @@ export default async function Products() {
                 <summary className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-ink"><Pencil className="size-4" aria-hidden="true" />Edit name and prices</summary>
                 <div className="pt-3"><ProductForm p={p} /></div>
               </details>
-              <details className="border-t border-line">
+              <details open={p.id === product} className="border-t border-line">
                 <summary className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-ink"><Globe className="size-4" aria-hidden="true" />Website: photos, colours and stock</summary>
                 <Website p={p} />
               </details>
