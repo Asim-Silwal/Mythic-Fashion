@@ -10,9 +10,11 @@ import { Tracker } from "@/components/progress";
 import { Field, Row, Rupees, StateTag } from "@/components/ui";
 import { TitleBar } from "@/components/title-bar";
 import { RefreshNow } from "@/components/refresh-now";
+import { ItemGroups } from "@/components/order-items";
 import { PrintBillLink } from "@/components/print-button";
 import { ShareTracking } from "@/components/share-tracking";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
+import { itemsText, WITH_LINES } from "@/lib/group-items";
 import { db, load } from "@/lib/supabase";
 import { nextState, STATE_LABEL, type Order, type OrderState } from "@/lib/types";
 
@@ -27,7 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!UUID.test(id)) notFound();
   const d = await db();
   const [o, history, parcel, saved] = await Promise.all([
-    load<Order | null>(d.from("order_summary").select("*").eq("id", id).maybeSingle()),
+    load<Order | null>(d.from("order_summary").select(WITH_LINES).eq("id", id).maybeSingle()),
     load<History[]>(d.from("order_state_history").select("*").eq("order_id", id).order("id")),
     load<Parcel | null>(d.from("pnd_shipments").select("*").eq("order_id", id).maybeSingle()),
     load<{ pnd_branch: string; pnd_area: string; track_token: string; source: string } | null>(d.from("orders").select("pnd_branch, pnd_area, track_token, source").eq("id", id).maybeSingle()),
@@ -44,7 +46,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const effect = (cod
     ? `${rs(o.bill_total)} is removed from Pick & Drop.${to === "returned" ? ` The ${rs(o.delivery_charge)} one-way delivery charge is recorded as your loss.` : ""}`
     : `The refund is taken from My Bank.${to === "returned" ? ` The ${rs(o.delivery_charge)} one-way delivery charge is recorded as your loss.` : ""}`)
-    + (parcel && to === "cancelled" ? ` Parcel ${parcel.pnd_order_id} is cancelled in Pick & Drop too.` : "");
+    + (parcel && to === "cancelled" ? ` Parcel ${parcel.pnd_order_id} is cancelled in Pick & Drop too.` : "")
+    + (o.lines.some((l) => l.colour) ? ` Back in stock: ${itemsText(o.lines.filter((l) => l.colour))}.` : "");
 
   const pnd = pndConfig();
   const canSend = !!pnd && !parcel && canCancel;
@@ -55,7 +58,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const rebook = !!parcel && parcel.test_server && !!pnd && !pnd.test && canCancel;
   // Start loading the branch list now so the first area search is quick
   if (canSend) pndBranches().catch(() => {});
-  const description = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  const description = itemsText(o.lines);
 
   const times = Object.fromEntries(history.filter((h) => !h.undone_at).map((h) => [h.to_state, showTime(h.changed_at)]));
 
@@ -149,6 +152,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <div className="space-y-4">
       <section className="card">
+        <h2>Ordered</h2>
+        <ItemGroups lines={o.lines} />
+        <dl className="border-t border-line pt-2">
+          <Row label="Socks">{rs(o.items_total)}</Row>
+          {o.discount > 0 && <Row label="Discount">{rs(-o.discount)}</Row>}
+          <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
+          <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
+        </dl>
+        <PrintBillLink id={o.id} name={`Label ${orderNo(o.order_no)}`} className="btn-plain mt-4 w-full" />
+      </section>
+
+      <section className="card">
         <h2>Customer</h2>
         <ul className="mt-2 space-y-1">
           {o.phone && <li><a className="link inline-flex min-h-11 items-center gap-2.5" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}><Phone className="size-5 shrink-0" aria-hidden="true" />{o.phone}</a></li>}
@@ -167,17 +182,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </ActionForm>
           </div>
         </details>
-      </section>
-
-      <section className="card">
-        <h2>Bill</h2>
-        <dl>
-          {o.items.map((i, n) => <Row key={n} label={`${i.quantity} × ${i.name} at ${rs(i.price)}`}>{rs(i.price * i.quantity)}</Row>)}
-          {o.discount > 0 && <Row label="Discount">{rs(-o.discount)}</Row>}
-          <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
-          <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
-        </dl>
-        <PrintBillLink id={o.id} name={`Label ${orderNo(o.order_no)}`} className="btn-plain mt-4 w-full" />
       </section>
       </div>
 

@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Download, Landmark } from "lucide-react";
 import { BalanceChart } from "@/components/charts/balance";
+import { MoneyPanel } from "@/components/dash/money";
+import { PeriodPicker } from "@/components/period-picker";
 import { Empty, Head } from "@/components/ui";
-import { addDays, orderNo, rs, showDay, today, usd } from "@/lib/format";
+import { addDays, orderNo, periodRange, rs, showDay, today, usd } from "@/lib/format";
+import { loadMoney } from "@/lib/overview";
 import { db, load } from "@/lib/supabase";
 import { CATEGORY_LABEL, type Account, type Category } from "@/lib/types";
 
@@ -20,19 +23,21 @@ const KIND: Record<string, string> = {
   expense: "Expense", refund: "Refund", adjustment: "Balance correction", reversal: "Reversal",
 };
 
-export default async function Accounts({ searchParams }: { searchParams: Promise<{ account?: string; show?: string }> }) {
+export default async function Accounts({ searchParams }: { searchParams: Promise<{ account?: string; show?: string; period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const account = (Object.keys(ACCOUNT) as Account[]).find((a) => a === sp.account);
   const show = Math.min(1000, Number(sp.show) || 50);
+  const r = periodRange(sp), dates: Record<string, string> = r.period === "custom" ? { period: "custom", from: r.from, to: r.to } : { period: r.period };
   const d = await db();
   let query = d.from("transactions").select("*").order("id", { ascending: false }).limit(show + 1);
   if (account) query = query.eq("account", account);
-  const [balances, found, points] = await Promise.all([
+  const [balances, found, points, money] = await Promise.all([
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")), load<Entry[]>(query),
     load<{ day: string; bank: number; pd: number }[]>(d.rpc("balance_history", { p_from: addDays(today(), -89), p_to: today() })),
+    loadMoney(r),
   ]);
   const bal = Object.fromEntries(balances.map((b) => [b.account, b.balance])) as Record<Account, number>;
-  const link = (a?: Account, n?: number) => `/app/accounts?${new URLSearchParams({ ...(a && { account: a }), ...(n && { show: String(n) }) })}`;
+  const link = (a?: Account, n?: number) => `/app/accounts?${new URLSearchParams({ ...(sp.period && dates), ...(a && { account: a }), ...(n && { show: String(n) }) })}`;
 
   return (
     <div className="space-y-4">
@@ -51,6 +56,13 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         </section>
         <BalanceChart points={points} />
       </div>
+
+      <section aria-labelledby="earned" className="card md:p-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="earned">Profit and cash</h2>
+          <div className="flex w-full flex-wrap gap-2 md:w-auto"><div className="min-w-0 flex-1"><PeriodPicker base="/app/accounts" period={r.period} from={r.from} to={r.to} today={today()} /></div>
+            <a href={`/api/report?${new URLSearchParams(dates)}`} download className="btn-plain min-h-11 px-4 text-sm"><Download className="size-4" aria-hidden="true" />Report</a></div></div>
+        <MoneyPanel m={money} dates={r.from === r.to ? showDay(r.from) : `${showDay(r.from)} to ${showDay(r.to)}`} />
+      </section>
 
       <h2 className="pt-2">Transactions</h2>
       <nav aria-label="Filter by account" className="chips">

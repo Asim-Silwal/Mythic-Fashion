@@ -1,3 +1,4 @@
+import type { Line } from "./group-items";
 import type { ProductCategory, ProductTag } from "./shop";
 
 export const STATES = ["processing", "packed", "delivery_processed", "picked_up", "delivered", "completed",
@@ -21,6 +22,8 @@ export type Order = {
   state: OrderState; items_total: number; discount: number; bill_total: number; refund_amount: number;
   delivered_at: string | null; closed_at: string | null; created_at: string;
   items: { name: string; price: number; quantity: number }[];
+  /** With product and colour, when selected through WITH_LINES */
+  lines: Line[];
   pieces: number; covered: number; remaining: number; fee_share: number;
   revenue: number; product_cost: number; delivery_cost: number; packaging: number; profit: number;
 };

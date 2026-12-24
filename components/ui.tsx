@@ -57,7 +57,7 @@ export function Delta({ now, prev, upIsGood = true, onHero }: { now: number; pre
   const up = now > prev, pct = Math.round((Math.abs(now - prev) / Math.abs(prev)) * 100);
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   const tone = onHero ? "text-on-hero" : up === upIsGood ? "text-good" : "text-bad";
-  return <span className={`inline-flex items-center gap-0.5 text-sm font-semibold ${tone}`}><Icon className="size-4" aria-hidden="true" /><span className="sr-only">{up ? "Up" : "Down"}</span>{pct > 999 ? "999+" : pct}%</span>;
+  return <span className={`inline-flex items-center gap-0.5 align-bottom text-sm font-semibold ${tone}`}><Icon className="size-4" aria-hidden="true" /><span className="sr-only">{up ? "Up" : "Down"}</span>{pct > 999 ? "999+" : pct}%</span>;
 }
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) =>

@@ -1,8 +1,9 @@
+const bar = "rounded-2xl bg-line";
 export default function Loading() {
   return (
-    <div role="status" aria-label="Loading" className="animate-pulse space-y-4">
-      <div className="h-14 w-56 rounded-xl bg-line" /><div className="h-13 w-full rounded-xl bg-line" />
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_19rem]"><div className="h-[36rem] rounded-3xl bg-hero" /><div className="space-y-3">{[1, 2, 3, 4, 5].map((n) => <div key={n} className="h-14 rounded-xl bg-line" />)}</div></div>
+    <div role="status" aria-label="Loading" className="animate-pulse space-y-4 md:space-y-6">
+      <div className="h-11 w-48 rounded-xl bg-line" /><div className={`h-64 xl:h-36 ${bar}`} />
+      <div className="grid gap-4 md:gap-6 xl:grid-cols-3"><div className={`h-96 xl:order-2 ${bar}`} /><div className={`h-96 xl:col-span-2 ${bar}`} /></div>
     </div>
   );
 }

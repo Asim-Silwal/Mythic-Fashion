@@ -77,13 +77,14 @@ export async function createOrder(_: Result, f: FormData): Promise<Result> {
   const id = text(f, "id");
   const r = await save((d) => {
     if (!text(f, "customer_name")) throw new Invalid("Enter the customer's name");
-    return d.rpc("create_order", {
+    return d.rpc("create_order_by_colour", {
       p_id: id, p_customer_name: text(f, "customer_name"), p_phone: text(f, "phone"), p_address: text(f, "address"),
       p_delivery_charge: whole(f, "delivery_charge", "Delivery charge"), p_delivery_payer: text(f, "delivery_payer"),
       p_payment_type: text(f, "payment_type"), p_packaging_cost: whole(f, "packaging_cost", "Packaging cost"),
       p_notes: text(f, "notes"), p_items: JSON.parse(text(f, "items") || "[]"),
       p_discount: text(f, "discount") ? whole(f, "discount", "Discount") : 0,
-    });
+    }).then((r): Reply => r.error?.code === "PGRST202" // the function is missing
+      ? { error: { code: "P0001", message: "Your database needs one update first: run supabase/migrations/0023_order_colours.sql in Supabase, then try again. Nothing was saved." } } : r);
   });
   if (r.error) return r;
   // Remember the Pick & Drop area, so sending the parcel later needs no retyping

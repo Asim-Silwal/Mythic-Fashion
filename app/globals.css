@@ -114,18 +114,12 @@
   .btn-bad { @apply border border-line bg-card text-bad hover:bg-bad-soft; }
   .field { @apply block min-h-12 w-full rounded-xl border border-line bg-card px-3.5 py-2 text-base text-ink placeholder:text-soft; transition: border-color 160ms; }
   .field:hover { border-color: var(--viz-base); }
-  /* Dashboard: the green performance panel. Everything inside reads its colours from here, in light and dark. */
-  .perf {
-    --ink: var(--on-hero); --soft: #b3cfc3; --line: rgb(255 255 255 / 0.14); --viz-grid: rgb(255 255 255 / 0.08); --viz-base: rgb(255 255 255 / 0.3); --sunken: rgb(255 255 255 / 0.07);
-    --card: #0f2a20; --good: #8fe3bb; --bad: #ffab99; --brand-ink: #d8efe4; --perf-line: #9be8c4;
-    background: var(--hero); color: var(--on-hero);
-  }
-  .perf-tab { color: var(--soft); background: rgb(0 0 0 / 0.2); border-top: 3px solid transparent; transition: background-color 200ms, border-color 200ms; }
-  .perf-tab:hover { background: rgb(0 0 0 / 0.1); }
-  .perf-tab[aria-pressed="true"] { background: transparent; border-top-color: var(--sun); }
-  .perf-tab:focus-visible { outline-offset: -4px; }
-  .perf-in { animation: perf-in 400ms var(--ease-out); }
-  .dash-part { scroll-margin-top: 6.5rem; }
+  /* Dashboard: charcoal running into forest green, with a little marigold light in the far corner */
+  .overview { background: radial-gradient(60% 120% at 100% 0%, rgb(255 214 120 / 0.1), transparent 62%), linear-gradient(105deg, #17201c 0%, #12392c 58%, #1b5a44 100%); }
+  .metric-name { font-family: inherit; @apply text-sm font-medium tracking-normal text-hero-soft; }
+  /* The owner's app: its own text face, a soft wash behind the page, and a dark menu */
+  .owner { font-family: var(--font-text), system-ui, sans-serif; background: linear-gradient(180deg, var(--brand-soft), transparent 26rem) no-repeat; }
+  .side-menu { color: var(--ink); background: linear-gradient(180deg, #17201c 0%, #12392c 140%); }
   .dash-table thead { @apply border-y border-line text-sm text-soft; }
   .dash-table tbody tr { @apply border-b border-line; transition: background-color 160ms; }
   .dash-table tbody tr:hover { background: var(--card); }
@@ -381,6 +375,5 @@
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
-@keyframes perf-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .pop-in, .perf-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }

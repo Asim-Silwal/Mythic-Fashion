@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { dayOf, orderNo, rs, showDay } from "@/lib/format";
-import { collectLine, getLabel, labelFileName } from "@/lib/label";
+import { coloursText, groupItems, pairs } from "@/lib/group-items";
+import { billRows, collectLine, getLabel, labelFileName } from "@/lib/label";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -33,6 +34,7 @@ function Person({ title, name, place, phone }: { title: string; name: string; pl
 
 export default async function Bill(props: Props) {
   const { o, shop, parcel } = await getBill(props);
+  const groups = groupItems(o.lines);
   return (
     <main data-theme="light" className="min-h-dvh bg-paper text-black print:bg-white">
       <div className="mx-auto max-w-[148mm] p-4 print:max-w-none print:p-0">
@@ -42,7 +44,7 @@ export default async function Bill(props: Props) {
         </div>
         <p className="mb-3 text-center text-sm text-soft print:hidden">Prints on A5 paper. On a phone it opens the share menu with the label as a PDF. <a href={`/bill/${o.id}/pdf`} target="_blank" className="underline underline-offset-2">Open as PDF</a></p>
 
-        {/* One A5 sheet with the parcel label at the top. Black and white only. */}
+        {/* One A5 sheet: the parcel label at the top, what to pack under it. Black and white only. */}
         <article className="a5-sheet mx-auto flex flex-col bg-white p-[7mm] shadow-sm print:p-0 print:shadow-none">
           <section className="label-frame px-[6mm] pb-[5mm] pt-[5mm]">
             <div className="flex items-start justify-between gap-4">
@@ -60,6 +62,20 @@ export default async function Bill(props: Props) {
             <p className="mt-[4mm] text-center text-[10.5pt] font-bold uppercase leading-relaxed tracking-[0.06em]">Thank you for shopping with us<br />Please leave us your review after use</p>
           </section>
 
+          <section className="px-[2mm] pt-[6mm] text-[10pt] leading-snug">
+            <h2 className="text-[11pt] font-bold">Order {orderNo(o.order_no)}: {pairs(groups.reduce((n, g) => n + g.quantity, 0))}</h2>
+            <ul className="mt-[2mm] border-t border-black">
+              {groups.map((g) => (
+                <li key={g.key} className="flex break-inside-avoid justify-between gap-4 border-b border-black/30 py-[2mm]">
+                  <div className="min-w-0"><p className="font-bold">{g.quantity} × {g.name}</p>{coloursText(g) && <p>{coloursText(g)}</p>}</div>
+                  <div className="shrink-0 text-right tabular-nums"><p className="font-bold">{rs(g.total)}</p>{g.price !== null && <p>{rs(g.price)} a pair</p>}</div>
+                </li>
+              ))}
+            </ul>
+            <dl className="ml-auto mt-[2mm] w-[55mm]">
+              {billRows(o).map(([k, v]) => <div key={k} className={`flex justify-between ${k === "Total" ? "mt-[1mm] border-t border-black pt-[1mm] font-bold" : ""}`}><dt>{k}</dt><dd className="tabular-nums">{v === "Free" ? v : rs(v)}</dd></div>)}
+            </dl>
+          </section>
         </article>
       </div>
     </main>

@@ -1,27 +1,31 @@
 import Link from "next/link";
 import { advanceOrder, closeOrder, deleteOrder } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
-import { Package, Plus, Search, X } from "lucide-react";
+import { Download, Package, Plus, Search, X } from "lucide-react";
 import { MiniProgress } from "@/components/progress";
+import { ItemsBrief } from "@/components/order-items";
 import { SwipeRow } from "@/components/swipe-row";
 import { Empty, Head, STATE_ICON, StateTag } from "@/components/ui";
 import { dayOf, orderNo, rs, showDay } from "@/lib/format";
+import { WITH_LINES } from "@/lib/group-items";
 import { db, load } from "@/lib/supabase";
-import { nextState, STATE_LABEL, STATES, type Order, type OrderState, type StateCount } from "@/lib/types";
+import { nextState, STATE_LABEL, STATES, type Order, type StateCount } from "@/lib/types";
 
 export const metadata = { title: "Orders" };
 
-export default async function Orders({ searchParams }: { searchParams: Promise<{ state?: string; q?: string; show?: string; day?: string }> }) {
+export default async function Orders({ searchParams }: { searchParams: Promise<{ state?: string; q?: string; show?: string; day?: string; to?: string }> }) {
   const sp = await searchParams;
-  const state = STATES.find((s) => s === sp.state);
+  // One step from the chips below, or a few from a Dashboard count
+  const states = STATES.filter((s) => sp.state?.split(",").includes(s)), state = states.join(",");
   const q = (sp.q ?? "").trim();
   const show = Math.min(1000, Number(sp.show) || 50);
 
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.day ?? "") && !Number.isNaN(Date.parse(sp.day!)) ? sp.day : undefined;
+  const isDay = (x?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(x ?? "") && !Number.isNaN(Date.parse(x!)) ? x : undefined);
+  const day = isDay(sp.day), to = day && (isDay(sp.to) ?? day);
   const d = await db();
-  let query = d.from("order_summary").select("*").order("order_no", { ascending: false }).limit(show + 1);
-  if (state) query = query.eq("state", state);
-  if (day) query = query.eq("profit_date", day);
+  let query = d.from("order_summary").select(WITH_LINES).order("order_no", { ascending: false }).limit(show + 1);
+  if (states.length) query = query.in("state", states);
+  if (day) query = query.gte("profit_date", day).lte("profit_date", to!);
   // Keep only characters that are safe inside a filter
   const safe = q.replace(/[^\p{L}\p{M}\p{N} +-]/gu, " ").trim();
   if (safe) {
@@ -32,18 +36,18 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const orders = found.slice(0, show);
   // Which of these came from the website (the summary view predates that field)
   const web = new Set((await load<{ id: string }[]>(d.from("orders").select("id").eq("source", "website").in("id", orders.map((o) => o.id)))).map((r) => r.id));
-  const link = (o: { state?: OrderState; show?: number }) => {
+  const link = (o: { state?: string; show?: number }) => {
     const p = new URLSearchParams();
     if (o.state) p.set("state", o.state);
     if (q) p.set("q", q);
-    if (day) p.set("day", day);
+    if (day) { p.set("day", day); p.set("to", to!); }
     if (o.show) p.set("show", String(o.show));
     return `/app/orders?${p}`;
   };
 
   return (
     <div className="space-y-4">
-      <Head title="Orders"><Link href="/app/orders/new" className="btn-sun md:hidden"><Plus className="size-5" aria-hidden="true" />New order</Link></Head>
+      <Head title="Orders"><div className="flex gap-2 max-md:w-full"><a href="/api/orders?period=month" download aria-label="Export this month's orders" className="btn-plain max-md:flex-1"><Download className="size-5" aria-hidden="true" />Export month</a><Link href="/app/orders/new" className="btn-sun max-md:flex-1 md:hidden"><Plus className="size-5" aria-hidden="true" />New order</Link></div></Head>
       <form className="relative" role="search">
         {state && <input type="hidden" name="state" value={state} />}
         <Search className="pointer-events-none absolute left-3.5 top-3.5 size-5 text-soft" aria-hidden="true" />
@@ -54,10 +58,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
         {[undefined, ...STATES].map((s) => {
           const n = s ? (counts.find((c) => c.state === s)?.count ?? 0) : counts.reduce((a, c) => a + c.count, 0);
           const Icon = s ? STATE_ICON[s] : Package;
-          return <Link key={s ?? "all"} href={link({ state: s })} scroll={false} aria-current={s === state ? "page" : undefined} className="chip"><Icon className="size-4" aria-hidden="true" />{s ? STATE_LABEL[s] : "All"}<span className="tabular-nums opacity-70">{n}</span></Link>;
+          return <Link key={s ?? "all"} href={link({ state: s })} scroll={false} aria-current={(s ?? "") === state ? "page" : undefined} className="chip"><Icon className="size-4" aria-hidden="true" />{s ? STATE_LABEL[s] : "All"}<span className="tabular-nums opacity-70">{n}</span></Link>;
         })}
       </nav>
-      {day && <p className="flex items-center gap-3 rounded-xl bg-sun-soft py-1 pl-4 pr-1 text-sun-ink">Delivered or returned on {showDay(day)}<Link href="/app/orders" aria-label="Clear the date" className="ml-auto grid size-11 place-items-center"><X className="size-5" aria-hidden="true" /></Link></p>}
+      {day && <p className="flex items-center gap-3 rounded-xl bg-sun-soft py-1 pl-4 pr-1 text-sun-ink">Delivered or returned {day === to ? `on ${showDay(day)}` : `${showDay(day)} to ${showDay(to!)}`}<Link href="/app/orders" aria-label="Clear the date" className="ml-auto grid size-11 place-items-center"><X className="size-5" aria-hidden="true" /></Link></p>}
       {orders.length === 0 && (
         <Empty icon={Package}>{state || q || day ? "No orders match." : "No orders yet. Tap New order to add your first one."}</Empty>
       )}
@@ -74,7 +78,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   <span className="min-w-0"><span className="block truncate text-lg font-bold leading-tight">{o.customer_name}</span><span className="mt-0.5 block text-sm text-soft">{orderNo(o.order_no)}, {showDay(dayOf(o.created_at))}{web.has(o.id) && <span className="font-semibold text-brand-ink"> · Website</span>}</span></span>
                   <span className="text-right"><span className="money block text-lg font-bold leading-tight">{rs(o.bill_total)}</span><span className="mt-0.5 block text-sm text-soft">{cod ? "Cash on Delivery" : "Prepaid"}</span></span>
                 </span>
-                <span className="my-3 block text-sm">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</span>
+                <span className="my-3 block"><ItemsBrief lines={o.lines} /></span>
                 <span className="mb-3 block"><StateTag state={o.state} /></span>
                 <MiniProgress state={o.state} cod={cod} />
               </Link>

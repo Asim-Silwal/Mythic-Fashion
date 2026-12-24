@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Box, Check, CircleX, ClipboardList, Heart, House, Truck, Undo2, Van, type LucideIcon } from "lucide-react";
+import { ItemGroups } from "@/components/order-items";
 import { orderNo, showTime } from "@/lib/format";
 import { db } from "@/lib/supabase";
 import { ReviewForm } from "@/components/review-form";
@@ -13,7 +14,7 @@ import type { OrderState } from "@/lib/types";
 type Props = { params: Promise<{ token: string }>; searchParams?: Promise<{ placed?: string }> };
 type Tracked = {
   shop: string; customer?: string; order_no: number; state: OrderState; created_at: string;
-  items: { name: string; quantity: number }[];
+  items: { name: string; quantity: number; product_id?: string; colour?: string }[];
   history: { state: OrderState; at: string }[];
   can_review?: boolean; reviewed?: boolean;
 };
@@ -123,14 +124,7 @@ export default async function TrackPage(props: Props) {
 
       <section className="mt-8">
         <h2 className="font-display text-lg font-semibold">Your order</h2>
-        <ul className="card mt-3 divide-y divide-line py-1">
-          {o.items.map((it, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-4 py-3">
-              <span>{it.name}</span>
-              <span className="shrink-0 tabular-nums text-soft">× {it.quantity}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="card mt-3 py-1 md:py-1"><ItemGroups prices={false} lines={o.items.map((i) => ({ product_id: i.product_id ?? null, product_name: i.name, colour_name: i.colour ?? "", quantity: i.quantity, price_per_piece: 0 }))} /></div>
       </section>
 
       {o.can_review && <ReviewForm token={(await props.params).token} />}

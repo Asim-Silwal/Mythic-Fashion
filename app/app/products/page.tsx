@@ -3,14 +3,17 @@ import { ActionForm } from "@/components/action-form";
 import { ColourPhoto, ProductPhotos } from "@/components/product-photos";
 import { Check, ChevronDown, Globe, Package, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Field, Head, Rupees } from "@/components/ui";
-import { rs } from "@/lib/format";
+import { ProductsPanel } from "@/components/dash/products";
+import { PeriodPicker } from "@/components/period-picker";
+import { periodRange, rs, today } from "@/lib/format";
+import { loadGoods, LOW_STOCK } from "@/lib/overview";
 import { CATEGORY, photoUrl, TAG } from "@/lib/shop";
 import { db, load } from "@/lib/supabase";
 import type { Colour, Product } from "@/lib/types";
 
 export const metadata = { title: "Products" };
 
-type Row = Product & { product_colours: Colour[] };
+type Row = Product & { created_at: string; product_colours: Colour[] };
 
 function ProductForm({ p }: { p?: Product }) {
   return (
@@ -130,8 +133,8 @@ function Website({ p }: { p: Row }) {
   );
 }
 
-export default async function Products({ searchParams }: { searchParams: Promise<{ product?: string; add?: string }> }) {
-  const { product, add } = await searchParams; // links from the Dashboard open the right part
+export default async function Products({ searchParams }: { searchParams: Promise<{ product?: string; add?: string; period?: string; from?: string; to?: string }> }) {
+  const sp = await searchParams, { product, add } = sp, r = periodRange(sp); // links from the Dashboard open the right part
   const d = await db();
   const [rows, sold] = await Promise.all([
     load<Row[]>(d.from("products").select("*, product_colours(*)").order("active", { ascending: false }).order("sort").order("created_at")),
@@ -139,6 +142,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   ]);
   const pieces = new Map(sold.map((s) => [s.id, s.pieces_sold]));
   const products = rows.map((p) => ({ ...p, pieces_sold: pieces.get(p.id) ?? 0 }));
+  const goods = (await loadGoods(r, rows)).filter((g) => g.active || g.pieces > 0);
   return (
     <div className="space-y-4">
       <Head title="Products" />
@@ -177,7 +181,13 @@ export default async function Products({ searchParams }: { searchParams: Promise
           </li>
         ))}
       </ul>
-      <p className="text-sm text-soft">Sold counts pieces in delivered orders. See the Dashboard for today, this week or this month. Price changes apply to new orders only.</p>
+      {goods.length > 0 && (
+        <details className="card group/s" open={!!sp.period}>
+          <summary className="flex min-h-11 items-center justify-between gap-3"><h2>Sales and stock by product</h2><ChevronDown className="size-5 shrink-0 text-soft transition-transform group-open/s:rotate-180" aria-hidden="true" /></summary>
+          <div className="space-y-4 pt-3"><PeriodPicker base="/app/products" period={r.period} from={r.from} to={r.to} today={today()} /><ProductsPanel goods={goods} low={LOW_STOCK} /></div>
+        </details>
+      )}
+      <p className="text-sm text-soft">Sold counts pieces in delivered orders. Price changes apply to new orders only.</p>
     </div>
   );
 }
