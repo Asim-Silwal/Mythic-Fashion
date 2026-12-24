@@ -192,13 +192,33 @@ export async function saveColour(_: Result, f: FormData) {
 export async function removeColour(_: Result, f: FormData) {
   return save(async (d) => {
     const r = await d.from("product_colours").delete().eq("id", text(f, "colour")).select("photo");
-    const photo = r.data?.[0]?.photo;
-    if (!r.error && photo) await d.storage.from("shop").remove([photo]);
+    if (!r.error) await dropUnused(d, [r.data?.[0]?.photo]);
     return r;
   });
 }
 
 const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
+
+/** Deletes shop photos that nothing points at any more: a colour can share a photo with its product */
+async function dropUnused(d: Db, paths: (string | null | undefined)[]) {
+  const list = [...new Set(paths.filter((p): p is string => !!p))];
+  if (!list.length) return;
+  const [prod, col, slide, biz] = await Promise.all([
+    d.from("products").select("photos").overlaps("photos", list),
+    d.from("product_colours").select("photo").in("photo", list),
+    d.from("hero_slides").select("photo").in("photo", list),
+    d.from("businesses").select("hero_image").in("hero_image", list),
+  ]);
+  if (prod.error || col.error || slide.error || biz.error) return; // when unsure, keep the file
+  const used = new Set<string>([
+    ...(prod.data ?? []).flatMap((r: { photos: string[] }) => r.photos),
+    ...(col.data ?? []).map((r: { photo: string }) => r.photo),
+    ...(slide.data ?? []).map((r: { photo: string }) => r.photo),
+    ...(biz.data ?? []).map((r: { hero_image: string }) => r.hero_image),
+  ]);
+  const gone = list.filter((p) => !used.has(p));
+  if (gone.length) await d.storage.from("shop").remove(gone);
+}
 
 /** Checks an uploaded photo and returns it with its file ending */
 function photoFile(f: FormData) {
@@ -209,22 +229,31 @@ function photoFile(f: FormData) {
   return { file, ext: file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg" };
 }
 
-/** Sets (or with no photo, clears) the photo customers see when they pick this colour */
+/** Sets the photo customers see when they pick this colour: a new upload, one of the product’s photos (pick), or none (do=remove) */
 export async function colourPhoto(_: Result, f: FormData) {
   return save(async (d) => {
-    const id = text(f, "colour");
+    const id = text(f, "colour"), pick = text(f, "pick");
     const { data: c, error } = await d.from("product_colours").select("business_id, product_id, photo").eq("id", id).single();
     if (error || !c) return { error: error ?? { message: "Colour not found" } };
-    let path: string | null = null;
-    if (text(f, "do") !== "remove") {
+    let path: string | null = null, uploaded = false;
+    if (pick) {
+      const [p, others] = await Promise.all([
+        d.from("products").select("photos").eq("id", c.product_id).single(),
+        d.from("product_colours").select("photo").eq("product_id", c.product_id).eq("photo", pick).limit(1),
+      ]);
+      if (!p.data?.photos.includes(pick) && !others.data?.length) throw new Invalid("That photo is gone. Reload the page");
+      path = pick;
+    } else if (text(f, "do") !== "remove") {
+      uploaded = true;
       const { file, ext } = photoFile(f);
       path = `${c.business_id}/${c.product_id}/colour-${crypto.randomUUID()}.${ext}`;
       const up = await d.storage.from("shop").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
       if (up.error) { console.error(up.error); throw new Invalid("Could not upload the photo. Check your connection, then try again."); }
     }
+    if (path === c.photo) return { error: null };
     const r = await d.from("product_colours").update({ photo: path }).eq("id", id);
-    if (r.error && path) await d.storage.from("shop").remove([path]);
-    if (!r.error && c.photo) await d.storage.from("shop").remove([c.photo]);
+    if (r.error && uploaded && path) await d.storage.from("shop").remove([path]);
+    if (!r.error) await dropUnused(d, [c.photo]);
     return r;
   });
 }
@@ -254,7 +283,7 @@ export async function editPhoto(_: Result, f: FormData) {
     if (!p.photos.includes(path)) throw new Invalid("That photo is already gone. Refresh the page");
     const rest = p.photos.filter((x: string) => x !== path);
     const r = await d.from("products").update({ photos: cover ? [path, ...rest] : rest }).eq("id", id);
-    if (!r.error && !cover) await d.storage.from("shop").remove([path]);
+    if (!r.error && !cover) await dropUnused(d, [path]);
     return r;
   });
 }

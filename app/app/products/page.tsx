@@ -28,7 +28,7 @@ function ProductForm({ p }: { p?: Product }) {
   );
 }
 
-function ColourRow({ c }: { c: Colour }) {
+function ColourRow({ c, choices }: { c: Colour; choices: string[] }) {
   return (
     <li>
       <details className="group rounded-xl border border-line">
@@ -41,7 +41,8 @@ function ColourRow({ c }: { c: Colour }) {
           <ChevronDown className="size-5 shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="space-y-3 border-t border-line p-3">
-          <ColourPhoto colour={c.id} name={c.name} url={c.photo ? photoUrl(c.photo) : null} />
+          <ColourPhoto colour={c.id} name={c.name} url={c.photo ? photoUrl(c.photo) : null}
+            choices={choices.filter((x) => x !== c.photo).map((path) => ({ path, url: photoUrl(path) }))} />
           <ActionForm action={saveColour} hidden={{ colour: c.id }} submit={`Save ${c.name}`} done="Saved." closeOnDone
             className="space-y-3" key={`${c.name}-${c.hex}-${c.stock}`}>
             <div className="grid grid-cols-[3rem_1fr_7rem] items-end gap-2"><label className="block"><span className="sr-only">Colour of {c.name}</span>
@@ -70,6 +71,8 @@ function Ready({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 function Website({ p }: { p: Row }) {
   const colours = [...p.product_colours].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   const inStock = colours.some((c) => c.stock > 0);
+  // Photos a colour can reuse: the product’s own, then ones other colours already have
+  const choices = [...new Set([...p.photos, ...colours.map((c) => c.photo).filter((x): x is string => !!x)])];
   const ready = p.price_per_piece > 0 && p.photos.length > 0 && inStock;
   return (
     <div className="space-y-6 pt-3">
@@ -81,7 +84,7 @@ function Website({ p }: { p: Row }) {
       <section className="space-y-3">
         <h3 className="font-semibold">Colours and stock</h3>
         <p className="text-sm text-soft">Give each colour a photo: on the website, picking a colour shows its photo.</p>
-        {colours.length > 0 && <ul className="space-y-2">{colours.map((c) => <ColourRow key={c.id} c={c} />)}</ul>}
+        {colours.length > 0 && <ul className="space-y-2">{colours.map((c) => <ColourRow key={c.id} c={c} choices={choices} />)}</ul>}
         <details className="rounded-xl bg-sunken p-3" open={!colours.length}>
           <summary className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-ink"><Plus className="size-4" aria-hidden="true" />Add a colour</summary>
           <ActionForm action={addColour} hidden={{ product: p.id }} submit="Add colour" done="Added." closeOnDone className="mt-2 space-y-2">

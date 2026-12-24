@@ -3,7 +3,7 @@
 import { ImagePlus } from "lucide-react";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import type { Result } from "@/app/actions";
-import { shrink } from "@/components/product-photos";
+import { photoError, shrink } from "@/components/product-photos";
 
 /** A button that picks one photo, makes it smaller in the browser, and sends it with `fields` to `action` */
 export function PhotoButton({ action, fields = {}, max = 1200, children, className = "btn-plain w-full" }: {
@@ -23,7 +23,7 @@ export function PhotoButton({ action, fields = {}, max = 1200, children, classNa
         f.set("photo", await shrink(file, max));
         const r = await action({}, f);
         if (r.error) setError(r.error);
-      } catch { setError("Could not read that photo. Try a JPG or PNG."); }
+      } catch (e) { setError(photoError(e)); }
       if (input.current) input.current.value = "";
     });
   }
