@@ -1,12 +1,11 @@
-import { ArrowDown, ArrowDownToLine, ReceiptText } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { rs } from "@/lib/format";
-import type { Overview } from "@/lib/overview";
-import type { Totals } from "@/lib/types";
-import { SectionHead } from "./table";
+import type { Money } from "@/lib/overview";
 
 /** What was earned in these dates, and where the cash is today. They are two different things, so they never share a total. */
-export function MoneyPanel({ t, open, m, dates }: { t: Totals; open: number; m: Overview["money"]; dates: string }) {
+export function MoneyPanel({ m, dates }: { m: Money; dates: string }) {
+  const t = m.totals, open = m.open;
   const running: [string, number][] = [["Delivery you paid", t.delivery_cost], ["Packaging", t.packaging], ["Withdrawal fees", t.fees], ["Other expenses", t.other]];
   const costs = [
     { name: "Product costs", v: t.product_cost, note: "What the delivered socks cost you", c: "var(--money-1)" }, { name: "Advertising", v: t.ads, note: "Ad money loaded in these dates", c: "var(--money-2)" },
@@ -27,11 +26,7 @@ export function MoneyPanel({ t, open, m, dates }: { t: Totals; open: number; m: 
   ];
   return (
     <>
-      <SectionHead title="Money" about="What you earned, and where the cash is now">
-        <Link href="/app/expenses" className="btn-plain min-h-11 px-4 text-sm"><ReceiptText className="size-4" aria-hidden="true" />Record an expense</Link>
-        <Link href="/app/withdrawals" className="btn-plain min-h-11 px-4 text-sm"><ArrowDownToLine className="size-4" aria-hidden="true" />Withdraw cash</Link>
-      </SectionHead>
-      <div className="mt-5 grid gap-x-12 gap-y-10 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[1.45fr_1fr]">
         <div>
           <h3 className="font-semibold">What you earned <span className="font-normal text-soft">{dates}</span></h3>
           {t.revenue > 0 && <div className="mt-3 flex h-9 gap-0.5 overflow-hidden rounded-xl" role="img" aria-label={`Of the revenue, ${costs.map((c) => `${share(c.v)} went to ${c.name.toLowerCase()}`).join(", ")}, and ${share(t.net_profit)} is profit`}>

@@ -43,7 +43,7 @@ export function short(n: number) {
 
 export const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-export const PERIODS = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["last-month", "Last month"], ["year", "This year"]] as const;
+export const PERIODS = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["last-month", "Last month"]] as const;
 export type Period = (typeof PERIODS)[number][0] | "custom";
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
@@ -68,7 +68,6 @@ export function periodRange(sp: { period?: string; from?: string; to?: string })
   } else if (period === "today") from = t;
   else if (period === "week") from = addDays(t, -new Date(`${t}T00:00:00Z`).getUTCDay());
   else if (period === "last-month") { from = monthStart(t, 1); to = addDays(monthStart(t), -1); }
-  else if (period === "year") from = `${t.slice(0, 4)}-01-01`;
 
   const length = daysBetween(from, to) + 1;
   let prevTo = addDays(from, -1), prevFrom = addDays(from, -length);
@@ -79,11 +78,7 @@ export function periodRange(sp: { period?: string; from?: string; to?: string })
     prevTo = period === "month" ? [addDays(prevFrom, length - 1), end].sort()[0] : end;
   }
   if (period === "week") [prevFrom, prevTo] = [addDays(from, -7), addDays(to, -7)];
-  if (period === "year") {
-    const last = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4) === "-02-29" ? "-02-28" : d.slice(4)}`;
-    [prevFrom, prevTo] = [last(from), last(to)];
-  }
-  const versus = { today: "yesterday", week: "the same days last week", month: "the same days last month", "last-month": "the month before", year: "the same days last year", custom: "the period before" }[period];
+  const versus = { today: "yesterday", week: "the same days last week", month: "the same days last month", "last-month": "the month before", custom: "the period before" }[period];
   return { period, from, to, prevFrom, prevTo, versus, chartFrom: length < 7 ? addDays(to, -13) : from };
 }
 

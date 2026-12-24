@@ -12,7 +12,7 @@ export function Shell({ shop, folded, children }: { shop: Shop; folded: boolean;
   return (
     <>
       <Nav shop={shop} small={small} onFold={fold} />
-      <main className={`px-4 pb-32 pt-5 transition-[padding] duration-300 ease-out md:pb-12 md:pr-8 md:pt-8 ${small ? "md:pl-28" : "md:pl-72"}`}><div className="mx-auto max-w-6xl">{children}</div></main>
+      <main className={`px-4 pb-32 pt-3 transition-[padding] duration-300 ease-out md:pb-12 md:pr-8 md:pt-8 ${small ? "md:pl-28" : "md:pl-72"}`}><div className="mx-auto max-w-6xl">{children}</div></main>
       <Toaster />
     </>
   );

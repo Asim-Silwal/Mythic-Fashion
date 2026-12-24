@@ -53,11 +53,3 @@ export function Pager({ t, noun }: { t: { page: number; pages: number; total: nu
 export const Thumb = ({ photo, className }: { photo: string | null; className: string }) =>
   photo ? <img src={photoUrl(photo)} alt="" loading="lazy" className={`${className} shrink-0 rounded-xl bg-sunken object-cover`} />
     : <span className={`${className} grid shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink`}><Package className="size-5" aria-hidden="true" /></span>;
-
-/** A section's heading: what it is, what it says, and what you can do there */
-export const SectionHead = ({ title, about, children }: { title: string; about: ReactNode; children?: ReactNode }) => (
-  <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-    <div><h2 className="text-[1.75rem] leading-tight tracking-[-0.02em]">{title}</h2><p className="mt-1 text-soft">{about}</p></div>
-    {children && <div className="flex flex-wrap gap-2">{children}</div>}
-  </div>
-);

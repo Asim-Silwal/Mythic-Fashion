@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { dayOf, orderNo, rs, showDay } from "@/lib/format";
-import { collectLine, getLabel, labelFileName } from "@/lib/label";
+import { coloursText, groupItems, pairs } from "@/lib/group-items";
+import { billRows, collectLine, getLabel, labelFileName } from "@/lib/label";
 
 // The parcel label as an A5 PDF. iPhones (above all the app opened from the Home Screen)
 // often ignore the browser's print command; a PDF opens in the viewer, where Share → Print works.
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const pdf = await PDFDocument.create();
   pdf.setTitle(labelFileName(o));
-  const page = pdf.addPage([W, H]);
+  let page = pdf.addPage([W, H]);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
 
@@ -89,6 +90,37 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // Dashed frame around the label
   frame(page, M, y, W - 2 * M, H - M - y);
+
+  // Under it, what to pack: one entry per product with its colours. A long order runs onto another page.
+  const groups = groupItems(o.lines), x0 = M + 2 * MM, x1 = W - M - 2 * MM;
+  const hair = (thickness: number, from = x0) => page.drawLine({ start: { x: from, y }, end: { x: x1, y }, thickness, color: BLACK });
+  const room = (need: number) => { if (y - need < M) { page = pdf.addPage([W, H]); y = H - M; } };
+  const money = (s: string, f: PDFFont, dy = 0) => text(s, x1 - width(s, f, 10), y - dy, f, 10);
+  y -= 6 * MM + 9;
+  text(`Order ${orderNo(o.order_no)}: ${pairs(groups.reduce((n, g) => n + g.quantity, 0))}`, x0, y, bold, 11);
+  y -= 7;
+  hair(1);
+  for (const g of groups) {
+    const names = wrap(`${g.quantity} × ${g.name}`, bold, 10, x1 - x0 - 80), colours = coloursText(g) ? wrap(coloursText(g), regular, 10, x1 - x0 - 80) : [];
+    room((names.length + Math.max(1, colours.length)) * 13 + 12);
+    y -= 14;
+    money(rs(g.total), bold);
+    if (g.price !== null) money(`${rs(g.price)} a pair`, regular, 13);
+    [...names.map((l) => [l, bold] as const), ...colours.map((l) => [l, regular] as const)].forEach(([l, f], i) => { if (i) y -= 13; text(l, x0, y, f, 10); });
+    if (names.length + colours.length < 2) y -= 13;
+    y -= 6;
+    hair(0.4);
+  }
+  const sums = billRows(o);
+  room(sums.length * 14 + 10);
+  y -= 2;
+  for (const [k, v] of sums) {
+    const f = k === "Total" ? bold : regular;
+    if (k === "Total") { y -= 5; hair(1, x1 - 55 * MM); }
+    y -= 13;
+    text(k, x1 - 55 * MM, y, f, 10);
+    money(v === "Free" ? v : rs(v), f);
+  }
 
   const bytes = await pdf.save();
   return new NextResponse(Buffer.from(bytes), {

@@ -1,16 +1,14 @@
 "use client";
 
-import { CirclePlus, PackagePlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Delta } from "@/components/ui";
 import { rs } from "@/lib/format";
-import type { Overview } from "@/lib/overview";
-import { Find, Pager, SectionHead, Th, Thumb, useTable } from "./table";
+import type { Good } from "@/lib/overview";
+import { Find, Pager, Th, Thumb, useTable } from "./table";
 
-type Good = Overview["goods"][number];
 const lasts = (d: number) => (d < 14 ? `about ${d} ${d === 1 ? "day" : "days"}` : d < 90 ? `about ${Math.round(d / 7)} weeks` : `about ${Math.round(d / 30)} months`);
-const page = (g: Good) => `/app/products?product=${g.id}#p-${g.id}`;
+const page = (g: Good) => `/app/products/${g.id}`;
 
 /** What each product sold beside what is left of it, colour by colour */
 export function ProductsPanel({ goods, low }: { goods: Good[]; low: number }) {
@@ -26,10 +24,7 @@ export function ProductsPanel({ goods, low }: { goods: Good[]; low: number }) {
   const filters = [["all", "All"], ["low", `Low (${few})`], ["out", `Sold out (${out})`], ["slow", `Not selling (${slow})`]] as const;
   return (
     <>
-      <SectionHead title="Products and stock" about={goods.length ? `${pairs.toLocaleString("en-IN")} pairs of ${goods.length} ${goods.length === 1 ? "product" : "products"}, which cost you ${rs(goods.reduce((n, g) => n + g.stock * g.cost, 0)).replace(" ", "\u00a0")}` : "No products yet"}>
-        <Link href="/app/products?add=1" className="btn-plain min-h-11 px-4 text-sm"><CirclePlus className="size-4" aria-hidden="true" />Add a product</Link>
-        <Link href="/app/products" className="btn-plain min-h-11 px-4 text-sm"><PackagePlus className="size-4" aria-hidden="true" />Update stock</Link>
-      </SectionHead>
+      <p className="text-soft">{pairs.toLocaleString("en-IN")} pairs in stock, which cost you <span className="money">{rs(goods.reduce((n, g) => n + g.stock * g.cost, 0))}</span></p>
       {colours.length > 0 && (
         <div className="mt-5">
           <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([k, , n, c]) => n > 0 && <span key={k} style={{ flexGrow: n, background: c }} />)}</div>
@@ -70,9 +65,9 @@ export function ProductsPanel({ goods, low }: { goods: Good[]; low: number }) {
             })}
           </tbody>
         </table>
-      ) : <p className="mt-3 border-y border-line py-10 text-center text-soft">{!goods.length ? <>Nothing to show yet. <Link href="/app/products?add=1" className="link">Add your first product</Link></> : t.q ? "No product matches." : "Nothing here. That is good news."}</p>}
+      ) : <p className="mt-3 border-y border-line py-10 text-center text-soft">{!goods.length ? <>Nothing to show yet. <Link href="/app/products/new" className="link">Add your first product</Link></> : t.q ? "No product matches." : "Nothing here. That is good news."}</p>}
       <Pager t={t} noun="products" />
-      {goods.length > 0 && <p className="mt-4 max-w-prose text-sm text-soft">Sold and revenue are for the dates you chose, before order discounts. Stock is what is left now. It is kept by colour: products have no sizes recorded. Orders you type in do not lower the stock, so lower it on the Products page.</p>}
+      {goods.length > 0 && <p className="mt-4 max-w-prose text-sm text-soft">Sold and revenue are for the dates you chose, before order discounts. Stock is what is left now. It is kept by colour: products have no sizes recorded. Orders take their pairs out of it, and put them back when they are cancelled or returned.</p>}
     </>
   );
 }

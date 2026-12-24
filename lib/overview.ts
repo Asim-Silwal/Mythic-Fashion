@@ -1,7 +1,8 @@
 import type { Day } from "@/components/charts/trend";
 import { addDays, dayOf, type periodRange, today } from "./format";
 import { db, load } from "./supabase";
-import type { Account, Colour, Order, OrderState, Product, StateCount, Totals } from "./types";
+import { WITH_LINES } from "./group-items";
+import type { Account, Colour, Order, OrderState, Product, Totals } from "./types";
 
 /** The website says "only N left" from here too */
 export const LOW_STOCK = 5;
@@ -15,10 +16,9 @@ const PACE_DAYS = 60;
 
 type Range = ReturnType<typeof periodRange>;
 type Reply = { data: unknown; error: { message: string } | null };
-type Placed = { created_at: string; items_total: number; discount: number; state: OrderState; phone: string; customer_name: string };
-type Item = { product_id: string; colour_id: string | null; quantity: number; price_per_piece: number; cost_per_piece: number; orders: { delivered_at: string } };
-type Customer = { match_key: string; name: string; orders: number; first_order_at: string; last_order_at: string };
-export type OpenOrder = Order & { days: number; todo: string | null };
+type Item = { product_id: string; quantity: number; price_per_piece: number; orders: { delivered_at: string } };
+type Step = { changed_at: string; undone_at: string | null };
+type Stocked = Pick<Product, "id" | "name" | "photos" | "active" | "on_website" | "price_per_piece" | "cost_per_piece"> & { created_at: string; product_colours: Colour[] };
 
 /** Midnight in Nepal, where a day starts */
 export const start = (day: string) => `${day}T00:00:00+05:45`;
@@ -37,54 +37,87 @@ async function count(query: PromiseLike<{ count: number | null; error: { message
   if (error) throw new Error(error.message);
   return n ?? 0;
 }
-/** The same customer rule as customer_key() in the database */
-const customerKey = (phone: string, name: string) => phone.replace(/\D/g, "").slice(-10) || `name:${name.trim().toLowerCase()}`;
 const days = (since: string) => Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 864e5));
+const within = (day: string, from: string, to: string) => day >= from && day <= to;
+const byColour = (list: Colour[]) => [...list].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
 
+/** The dashboard: four numbers, one chart, orders and stock that needs you */
 export async function loadOverview(r: Range) {
-  const d = await db(), t = today();
-  const placedFrom = [r.prevFrom, r.chartFrom].sort()[0], soldFrom = [r.prevFrom, addDays(t, -PACE_DAYS)].sort()[0];
-  const opened = start(addDays(r.prevTo, 1));
-  const [x, balances, counts, placed, items, products, open, steps, customers, bought, refunds, reviews, openBefore] = await Promise.all([
-    load<{ now: Totals; prev: Totals; daily: Day[]; usd_cents: number }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: placedFrom })),
+  const d = await db();
+  const placedFrom = [r.prevFrom, r.chartFrom].sort()[0], opened = start(addDays(r.prevTo, 1));
+  const [x, balances, placed, products, open, reviews, openBefore, recent] = await Promise.all([
+    load<{ now: Totals; prev: Totals; daily: Day[] }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: placedFrom })),
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
-    load<StateCount[]>(d.from("state_counts").select("*")),
-    all<Placed>((a, b) => d.from("orders").select("created_at, items_total, discount, state, phone, customer_name").gte("created_at", start(placedFrom)).lt("created_at", start(addDays(r.to, 1))).order("id").range(a, b)),
-    all<Item>((a, b) => d.from("order_items").select("product_id, colour_id, quantity, price_per_piece, cost_per_piece, orders!inner(delivered_at)").in("orders.state", SOLD).gte("orders.delivered_at", start(soldFrom)).order("id").range(a, b)),
-    load<(Product & { created_at: string; product_colours: Colour[] })[]>(d.from("products").select("*, product_colours(*)").order("sort").order("created_at")),
-    all<Order>((a, b) => d.from("order_summary").select("*").in("state", [...OPEN]).order("order_no").range(a, b)),
-    all<{ id: string; order_state_history: { changed_at: string; undone_at: string | null }[] }>((a, b) => d.from("orders").select("id, order_state_history(changed_at, undone_at)").in("state", [...OPEN]).order("order_no").range(a, b)),
-    all<Customer>((a, b) => d.from("customers").select("match_key, name, orders, first_order_at, last_order_at").order("last_order_at", { ascending: false }).order("id").range(a, b)),
-    load<{ amount: number }[]>(d.from("expenses").select("amount").in("category", ["packaging", "stock_purchase"]).is("voided_at", null).gte("spent_on", r.from).lte("spent_on", r.to)),
-    load<{ refund_amount: number }[]>(d.from("orders").select("refund_amount").gt("refund_amount", 0).gte("closed_at", start(r.from)).lt("closed_at", start(addDays(r.to, 1)))),
+    all<{ created_at: string }>((a, b) => d.from("orders").select("created_at").gte("created_at", start(placedFrom)).lt("created_at", start(addDays(r.to, 1))).order("id").range(a, b)),
+    load<Stocked[]>(d.from("products").select("id, name, photos, active, on_website, price_per_piece, cost_per_piece, created_at, product_colours(*)").order("sort").order("created_at")),
+    all<{ id: string; state: OrderState; created_at: string; order_state_history: Step[] }>((a, b) => d.from("orders").select("id, state, created_at, order_state_history(changed_at, undone_at)").in("state", [...OPEN]).order("order_no").range(a, b)),
     count(d.from("reviews").select("id", { count: "exact", head: true }).eq("status", "pending")),
     // Orders that were still open when the day after the earlier period began
     count(d.from("orders").select("id", { count: "exact", head: true }).lt("created_at", opened).or(`delivered_at.is.null,delivered_at.gte.${opened}`).or(`closed_at.is.null,closed_at.gte.${opened}`)),
+    load<Order[]>(d.from("order_summary").select(WITH_LINES).order("order_no", { ascending: false }).limit(5)),
   ]);
 
-  const within = (day: string, from: string, to: string) => day >= from && day <= to;
-  const dated = placed.map((o) => ({ ...o, day: dayOf(o.created_at) }));
-  const received = (from: string, to: string) => {
-    const list = dated.filter((o) => within(o.day, from, to)), kept = list.filter((o) => o.state !== "cancelled");
-    return { orders: list.length, average: kept.length ? Math.round(kept.reduce((n, o) => n + o.items_total - o.discount, 0) / kept.length) : 0 };
-  };
   const perDay = new Map<string, number>();
-  for (const o of dated) perDay.set(o.day, (perDay.get(o.day) ?? 0) + 1);
+  for (const o of placed) { const day = dayOf(o.created_at); perDay.set(day, (perDay.get(day) ?? 0) + 1); }
+  const received = (from: string, to: string) => [...perDay].reduce((n, [day, k]) => n + (within(day, from, to) ? k : 0), 0);
+  const rows = x.daily.map((day) => ({ ...day, placed: perDay.get(day.day) ?? 0 }));
 
-  const perDayRows = x.daily.map((day) => ({ ...day, placed: perDay.get(day.day) ?? 0 }));
+  const waiting = open.map((o) => {
+    const n = days(o.order_state_history.filter((h) => !h.undone_at).map((h) => h.changed_at).sort().at(-1) ?? o.created_at), [limit, todo] = WAIT[o.state as (typeof OPEN)[number]];
+    return { id: o.id, state: o.state, days: n, todo: n >= limit ? todo : null };
+  });
 
-  // What each product sold: these dates, the dates before, and lately (for the pace)
+  // A product is out when every colour is, and low when any colour is nearly or fully gone. Without colours its stock is not counted.
+  const goods = products.filter((p) => p.active || p.on_website).map((p) => {
+    const colours = byColour(p.product_colours).map(({ id, name, hex, stock }) => ({ id, name, hex, stock }));
+    const status = !colours.length ? "uncounted" : colours.every((c) => !c.stock) ? "out" : colours.some((c) => c.stock <= LOW_STOCK) ? "low" : "ok";
+    return { id: p.id, name: p.name, photo: p.photos[0] ?? p.product_colours.find((c) => c.photo)?.photo ?? null, colours, status };
+  });
+
+  return {
+    now: x.now, prev: x.prev, reviews, openBefore, waiting, goods, recent,
+    ready: balances.find((b) => b.account === "pd_available")?.balance ?? 0,
+    daily: rows.filter((d) => d.day >= r.chartFrom),
+    // The earlier dates, to draw behind these. A short period shows two weeks instead, so there is nothing to line up.
+    before: r.chartFrom === r.from ? rows.filter((d) => within(d.day, r.prevFrom, r.prevTo)) : [],
+    received: received(r.from, r.to), receivedBefore: received(r.prevFrom, r.prevTo),
+  };
+}
+export type Overview = Awaited<ReturnType<typeof loadOverview>>;
+
+/** Accounts: what was earned in these dates, and where the cash is now */
+export async function loadMoney(r: Range) {
+  const d = await db();
+  const [x, balances, open, bought, refunds] = await Promise.all([
+    load<{ now: Totals }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: r.from })),
+    load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
+    all<{ profit: number }>((a, b) => d.from("order_summary").select("profit").in("state", [...OPEN]).order("order_no").range(a, b)),
+    all<{ amount: number }>((a, b) => d.from("expenses").select("amount").in("category", ["packaging", "stock_purchase"]).is("voided_at", null).gte("spent_on", r.from).lte("spent_on", r.to).order("id").range(a, b)),
+    all<{ refund_amount: number }>((a, b) => d.from("orders").select("refund_amount").gt("refund_amount", 0).gte("closed_at", start(r.from)).lt("closed_at", start(addDays(r.to, 1))).order("id").range(a, b)),
+  ]);
+  const bal = (a: Account) => balances.find((b) => b.account === a)?.balance ?? 0;
+  return {
+    totals: x.now, open: open.length, bank: bal("my_bank"), ready: bal("pd_available"), collecting: bal("pd_pending"),
+    expected: open.reduce((n, o) => n + o.profit, 0), bought: bought.reduce((n, e) => n + e.amount, 0), refunded: refunds.reduce((n, o) => n + o.refund_amount, 0),
+  };
+}
+export type Money = Awaited<ReturnType<typeof loadMoney>>;
+
+/** Products: what each one sold in these dates and the dates before, and how long its stock lasts at the recent pace */
+export async function loadGoods(r: Range, products: Stocked[]) {
+  const d = await db(), t = today(), soldFrom = [r.prevFrom, addDays(t, -PACE_DAYS)].sort()[0];
+  const items = await all<Item>((a, b) => d.from("order_items").select("product_id, quantity, price_per_piece, orders!inner(delivered_at)").in("orders.state", SOLD).gte("orders.delivered_at", start(soldFrom)).order("id").range(a, b));
   const sold = items.map((i) => ({ ...i, day: dayOf(i.orders.delivered_at) }));
   const recent = sold.filter((i) => i.day > addDays(t, -PACE_DAYS));
   const paceDays = Math.min(PACE_DAYS, Math.max(14, ...recent.map((i) => days(i.orders.delivered_at) + 1)));
   const sum = (list: typeof sold, f: (i: Item) => number) => list.reduce((n, i) => n + f(i), 0);
-  const goods = products.map((p) => {
+  return products.map((p) => {
     const mine = sold.filter((i) => i.product_id === p.id), now = mine.filter((i) => within(i.day, r.from, r.to));
-    const colours = [...p.product_colours].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+    const colours = byColour(p.product_colours);
     const stock = colours.reduce((n, c) => n + c.stock, 0), lately = sum(recent.filter((i) => i.product_id === p.id), (i) => i.quantity);
     return {
       id: p.id, name: p.name, photo: p.photos[0] ?? colours.find((c) => c.photo)?.photo ?? null, active: p.active || p.on_website, cost: p.cost_per_piece, price: p.price_per_piece,
-      colours: colours.map(({ id, name, hex, stock }) => ({ id, name, hex, stock })), stock, lately,
+      colours: colours.map(({ id, name, hex, stock }) => ({ id, name, hex, stock })), stock,
       /** Days the stock lasts at the recent pace; null when too little has sold to say */
       lasts: lately >= 5 ? Math.round(stock / (lately / paceDays)) : null,
       slow: stock > 0 && lately === 0 && days(p.created_at) >= 30,
@@ -92,31 +125,5 @@ export async function loadOverview(r: Range) {
       revenue: sum(now, (i) => i.quantity * i.price_per_piece),
     };
   });
-
-  const since = new Map(steps.map((o) => [o.id, o.order_state_history.filter((h) => !h.undone_at).map((h) => h.changed_at).sort().at(-1)]));
-  const waiting: OpenOrder[] = open.map((o) => {
-    const n = days(since.get(o.id) ?? o.created_at), [limit, todo] = WAIT[o.state as (typeof OPEN)[number]];
-    return { ...o, days: n, todo: n >= limit ? todo : null };
-  });
-
-  const buyers = new Set(dated.filter((o) => within(o.day, r.from, r.to)).map((o) => customerKey(o.phone, o.customer_name)));
-  const fresh = customers.filter((c) => within(dayOf(c.first_order_at), r.from, r.to)).length;
-  const bal = (a: Account) => balances.find((b) => b.account === a)?.balance ?? 0;
-  return {
-    ...x, counts, reviews, openBefore, waiting,
-    daily: perDayRows.filter((d) => d.day >= r.chartFrom),
-    // The earlier dates, to draw behind these. A short period shows two weeks instead, so there is nothing to line up.
-    before: r.chartFrom === r.from ? perDayRows.filter((d) => within(d.day, r.prevFrom, r.prevTo)) : [],
-    received: received(r.from, r.to), receivedBefore: received(r.prevFrom, r.prevTo),
-    goods,
-    money: {
-      bank: bal("my_bank"), ready: bal("pd_available"), collecting: bal("pd_pending"),
-      expected: open.reduce((n, o) => n + o.profit, 0), bought: bought.reduce((n, e) => n + e.amount, 0), refunded: refunds.reduce((n, o) => n + o.refund_amount, 0),
-    },
-    customers: {
-      total: customers.length, fresh, returning: customers.filter((c) => buyers.has(c.match_key) && dayOf(c.first_order_at) < r.from).length,
-      repeat: customers.filter((c) => c.orders > 1).length, recent: customers.slice(0, 6),
-    },
-  };
 }
-export type Overview = Awaited<ReturnType<typeof loadOverview>>;
+export type Good = Awaited<ReturnType<typeof loadGoods>>[number];

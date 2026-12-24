@@ -7,12 +7,14 @@ import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil
 import { pndBranches, pndConfig, pndDetails, pndPhone, pndStatuses, type PndDetails } from "@/lib/pnd";
 import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
-import { Field, Row, Rupees, StateTag } from "@/components/ui";
+import { Field, Row, Rupees, PayTag, StateTag } from "@/components/ui";
 import { TitleBar } from "@/components/title-bar";
 import { RefreshNow } from "@/components/refresh-now";
+import { ItemGroups } from "@/components/order-items";
 import { PrintBillLink } from "@/components/print-button";
 import { ShareTracking } from "@/components/share-tracking";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
+import { itemsText, WITH_LINES } from "@/lib/group-items";
 import { db, load } from "@/lib/supabase";
 import { nextState, STATE_LABEL, type Order, type OrderState } from "@/lib/types";
 
@@ -27,7 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!UUID.test(id)) notFound();
   const d = await db();
   const [o, history, parcel, saved] = await Promise.all([
-    load<Order | null>(d.from("order_summary").select("*").eq("id", id).maybeSingle()),
+    load<Order | null>(d.from("order_summary").select(WITH_LINES).eq("id", id).maybeSingle()),
     load<History[]>(d.from("order_state_history").select("*").eq("order_id", id).order("id")),
     load<Parcel | null>(d.from("pnd_shipments").select("*").eq("order_id", id).maybeSingle()),
     load<{ pnd_branch: string; pnd_area: string; track_token: string; source: string } | null>(d.from("orders").select("pnd_branch, pnd_area, track_token, source").eq("id", id).maybeSingle()),
@@ -44,7 +46,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const effect = (cod
     ? `${rs(o.bill_total)} is removed from Pick & Drop.${to === "returned" ? ` The ${rs(o.delivery_charge)} one-way delivery charge is recorded as your loss.` : ""}`
     : `The refund is taken from My Bank.${to === "returned" ? ` The ${rs(o.delivery_charge)} one-way delivery charge is recorded as your loss.` : ""}`)
-    + (parcel && to === "cancelled" ? ` Parcel ${parcel.pnd_order_id} is cancelled in Pick & Drop too.` : "");
+    + (parcel && to === "cancelled" ? ` Parcel ${parcel.pnd_order_id} is cancelled in Pick & Drop too.` : "")
+    + (o.lines.some((l) => l.colour) ? ` Back in stock: ${itemsText(o.lines.filter((l) => l.colour))}.` : "");
 
   const pnd = pndConfig();
   const canSend = !!pnd && !parcel && canCancel;
@@ -55,7 +58,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const rebook = !!parcel && parcel.test_server && !!pnd && !pnd.test && canCancel;
   // Start loading the branch list now so the first area search is quick
   if (canSend) pndBranches().catch(() => {});
-  const description = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  const description = itemsText(o.lines);
 
   const times = Object.fromEntries(history.filter((h) => !h.undone_at).map((h) => [h.to_state, showTime(h.changed_at)]));
 
@@ -65,7 +68,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <Link href="/app/orders" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-soft hover:text-ink"><ChevronLeft className="size-5" aria-hidden="true" />Orders</Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h1>{o.customer_name}</h1><p className="text-soft">{orderNo(o.order_no)}, {showTime(o.created_at)}{saved?.source === "website" && <span className="font-semibold text-brand-ink"> · From the website</span>}</p></div>
-          <StateTag state={o.state} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><PayTag o={o} /><StateTag state={o.state} /></div>
         </div>
       </div>
       <TitleBar title={o.customer_name} back={{ href: "/app/orders", label: "Orders" }} />
@@ -81,6 +84,22 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           {cod && o.state === "delivered" && <Link href="/app/withdrawals" className="btn-sun min-h-14 w-full text-lg">Withdraw {rs(o.remaining)}</Link>}
         </section>
       )}
+
+      <div className="grid gap-4 md:gap-6 xl:grid-cols-[3fr_2fr] xl:items-start">
+      <div className="min-w-0 space-y-4 md:space-y-6">
+      <section className="card">
+        <h2>Items</h2>
+        <ItemGroups lines={o.lines} />
+        <dl className="border-t border-line pt-2">
+          <Row label="Socks">{rs(o.items_total)}</Row>
+          {o.discount > 0 && <Row label="Discount">{rs(-o.discount)}</Row>}
+          <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
+          <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
+          <Row label="Payment"><PayTag o={o} /></Row>
+          {o.refund_amount > 0 && <Row label="Refunded">{rs(o.refund_amount)}</Row>}
+        </dl>
+        <PrintBillLink id={o.id} name={`Label ${orderNo(o.order_no)}`} className="btn-plain mt-4 w-full" />
+      </section>
 
       {parcel && (
         <section className="card" aria-labelledby="pnd-title">
@@ -146,8 +165,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      <div className="space-y-4">
+      </div>
+
+      <div className="min-w-0 space-y-4 md:space-y-6">
       <section className="card">
         <h2>Customer</h2>
         <ul className="mt-2 space-y-1">
@@ -159,7 +179,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <details className="mt-1">
           <summary className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-ink"><Pencil className="size-4" aria-hidden="true" />Edit contact details</summary>
           <div className="pt-2">
-          <ActionForm action={editContact} hidden={{ order: o.id }} submit="Save" done="Saved." key={`${o.customer_name}|${o.phone}|${o.address}|${o.notes}`}>
+          <ActionForm action={editContact} hidden={{ order: o.id }} submit="Save" key={`${o.customer_name}|${o.phone}|${o.address}|${o.notes}`}>
             <Field label="Name" name="customer_name" defaultValue={o.customer_name} required />
             <Field label="Phone" name="phone" type="tel" defaultValue={o.phone} />
             <Field label="Delivery address" name="address" defaultValue={o.address} />
@@ -169,19 +189,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </details>
       </section>
 
-      <section className="card">
-        <h2>Bill</h2>
-        <dl>
-          {o.items.map((i, n) => <Row key={n} label={`${i.quantity} × ${i.name} at ${rs(i.price)}`}>{rs(i.price * i.quantity)}</Row>)}
-          {o.discount > 0 && <Row label="Discount">{rs(-o.discount)}</Row>}
-          <Row label="Delivery charge">{o.delivery_payer === "customer" ? rs(o.delivery_charge) : "Free"}</Row>
-          <Row label={`Total, ${cod ? "Cash on Delivery" : "Prepaid"}`} strong>{rs(o.bill_total)}</Row>
-        </dl>
-        <PrintBillLink id={o.id} name={`Label ${orderNo(o.order_no)}`} className="btn-plain mt-4 w-full" />
-      </section>
-      </div>
-
-      <div className="space-y-4">
       <section className="card">
         <h2>{closed ? "Result of this order" : "Your profit"}</h2>
         {!closed && !o.delivered_at && <p className="text-sm text-soft">Expected. It counts on the Dashboard once delivered.</p>}

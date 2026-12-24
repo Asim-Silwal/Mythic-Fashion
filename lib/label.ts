@@ -1,4 +1,5 @@
 import { orderNo } from "@/lib/format";
+import { WITH_LINES } from "@/lib/group-items";
 import { db, load } from "@/lib/supabase";
 import type { Business, Order } from "@/lib/types";
 
@@ -11,7 +12,7 @@ export async function getLabel(id: string): Promise<Label | null> {
   if (!UUID.test(id)) return null;
   const d = await db();
   const [o, shop, parcel] = await Promise.all([
-    load<Order | null>(d.from("order_summary").select("*").eq("id", id).maybeSingle()),
+    load<Order | null>(d.from("order_summary").select(WITH_LINES).eq("id", id).maybeSingle()),
     load<Business>(d.from("businesses").select("*").single()),
     load<{ pnd_order_id: string; test_server: boolean } | null>(d.from("pnd_shipments").select("pnd_order_id, test_server").eq("order_id", id).maybeSingle()),
   ]);
@@ -27,5 +28,11 @@ export function collectLine(o: Order, money: (n: number) => string) {
   if (cod && !o.delivered_at && !o.closed_at) return `CASH ON DELIVERY: ${money(o.bill_total)}`;
   return cod ? "PAID, CASH ON DELIVERY" : "PAID: NOTHING TO COLLECT";
 }
+
+/** The sums under the list of items */
+export const billRows = (o: Order): [string, number | "Free"][] => [
+  ["Items", o.items_total], ...(o.discount > 0 ? [["Discount", -o.discount] as [string, number]] : []),
+  ["Delivery", o.delivery_payer === "customer" ? o.delivery_charge : "Free"], ["Total", o.bill_total],
+];
 
 export const labelFileName = (o: Order) => `Label ${orderNo(o.order_no)}`;

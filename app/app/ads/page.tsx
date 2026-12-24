@@ -4,12 +4,13 @@ import { ActionForm } from "@/components/action-form";
 import { AdsChart } from "@/components/charts/ads";
 import type { Day } from "@/components/charts/trend";
 import { TopupForm } from "@/components/topup-form";
-import { Empty, Head } from "@/components/ui";
+import { SectionHead } from "@/components/section-tabs";
+import { Empty } from "@/components/ui";
 import { addDays, periodRange, rs, showDay, today, usd } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import type { Totals } from "@/lib/types";
 
-export const metadata = { title: "Ad spend" };
+export const metadata = { title: "Advertising" };
 
 type Topup = { id: string; spent_on: string; amount: number; note: string; platform: string; usd_cents: number | null; exchange_rate: number | string | null; extra_charge: number };
 
@@ -30,14 +31,14 @@ export default async function Ads() {
   const facts = [["Dollars loaded", usd(x.usd_cents)], ["Average rate", avg ? avg.toFixed(2) : "None yet"], ["Sales per Rs 1", x.now.ads ? `Rs ${(x.now.revenue / x.now.ads).toFixed(1)}` : "None yet"]];
 
   return (
-    <div className="space-y-4">
-      <Head title="Ad spend" />
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Finances" current="/app/ads" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-start">
         <section className="card"><TopupForm today={t} lastRate={dollars[0] ? Number(dollars[0].exchange_rate).toFixed(2) : ""} /></section>
         <div className="min-w-0 space-y-4">
-          <section className="rounded-3xl bg-hero p-5 text-on-hero md:p-6">
+          <section className="rounded-2xl bg-hero p-5 text-on-hero md:p-6">
             <h2 className="text-base font-medium text-hero-soft">Spent this month</h2>
-            <p className="figure mt-2 text-5xl">{rs(x.now.ads)}</p>
+            <p className="figure mt-2 text-4xl">{rs(x.now.ads)}</p>
             <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-hero-line pt-4">
               {facts.map(([k, v]) => <div key={k}><dt className="text-sm text-hero-soft">{k}</dt><dd className="mt-0.5 text-lg font-bold">{v}</dd></div>)}
             </dl>

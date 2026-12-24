@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { ChevronDown, ExternalLink, MessageCircle, Snowflake, Star, Trash2 } from "lucide-react";
-import { addCode, decideReview, heroPhoto, removeCode, removeSlide, saveExtras, saveFreeDelivery, saveIntro, addSlide, toggleCode } from "@/app/actions";
+import { addCode, decideReview, heroPhoto, removeCode, removeSlide, saveExtras, saveIntro, addSlide, toggleCode } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { PhotoButton } from "@/components/photo-button";
-import { Field, Head, Rupees } from "@/components/ui";
+import { SectionHead } from "@/components/section-tabs";
+import { Field, Rupees } from "@/components/ui";
 import { rs } from "@/lib/format";
 import { photoUrl } from "@/lib/shop";
 import type { Slide } from "@/lib/store";
 import { db, load } from "@/lib/supabase";
 
-export const metadata = { title: "Store" };
+export const metadata = { title: "Website" };
 
 type Row = Slide & { sort: number };
 type Code = { id: string; code: string; kind: "amount" | "percent"; value: number; min_order: number; max_uses: number | null; uses: number; ends_on: string | null; active: boolean };
@@ -25,16 +26,17 @@ export default async function Store() {
   const d = await db();
   const [slides, shop, codes, reviews] = await Promise.all([
     load<Row[]>(d.from("hero_slides").select("*").order("sort").order("created_at")),
-    load<{ id: string; free_delivery_min: number; snow_on: boolean; messenger_url: string; intro_headline: string; intro_line: string; hero_image: string | null }>(d.from("businesses").select("id, free_delivery_min, snow_on, messenger_url, intro_headline, intro_line, hero_image").single()),
+    load<{ id: string; snow_on: boolean; messenger_url: string; intro_headline: string; intro_line: string; hero_image: string | null }>(d.from("businesses").select("id, snow_on, messenger_url, intro_headline, intro_line, hero_image").single()),
     load<Code[]>(d.from("discount_codes").select("*").order("active", { ascending: false }).order("created_at", { ascending: false })),
     load<Review[]>(d.from("reviews").select("*").order("created_at", { ascending: false }).limit(100)),
   ]);
   const waiting = reviews.filter((r) => r.status === "pending"), decided = reviews.filter((r) => r.status !== "pending");
 
   return (
-    <div className="space-y-6">
-      <Head title="Store"><Link href="/" target="_blank" className="btn-plain"><ExternalLink className="size-5" aria-hidden="true" />Open website</Link></Head>
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Settings" current="/app/store"><Link href="/" target="_blank" className="btn-plain"><ExternalLink className="size-5" aria-hidden="true" />Open website</Link></SectionHead>
 
+      <div className="grid gap-4 md:gap-6 xl:grid-cols-2 xl:items-start">
       <section className="card space-y-4">
         <div><h2>Shop intro</h2>
           <p className="text-sm text-soft">The top of the website: the giant word MOJA on pine green, with your hero photo floating over it, your headline and the shop buttons.</p></div>
@@ -49,7 +51,7 @@ export default async function Store() {
             submit={<><Trash2 className="size-4" aria-hidden="true" />Remove hero photo</>}
             confirm={{ title: "Remove the hero photo?", body: "The website goes back to one of your product photos until you add another.", yes: "Remove" }} />}
         </div>
-        <ActionForm action={saveIntro} hidden={{ business: shop.id }} submit="Save intro" done="Saved." key={`${shop.intro_headline}-${shop.intro_line}`}>
+        <ActionForm action={saveIntro} hidden={{ business: shop.id }} submit="Save intro" key={`${shop.intro_headline}-${shop.intro_line}`}>
           <Field label="Headline" name="intro_headline" defaultValue={shop.intro_headline} maxLength={80} placeholder="Warm socks for every winter day"
             hint="Leave empty to use the one shown here. When a visitor picks नेपाली, the Nepali headline shows instead." />
           <label className="block"><span className="label">Line under it</span>
@@ -75,7 +77,8 @@ export default async function Store() {
         </div>
       </section>
 
-      <section className="card space-y-4">
+      <div className="min-w-0 space-y-4 md:space-y-6">
+      <section id="reviews" className="card space-y-4">
         <div><h2>Reviews</h2><p className="text-sm text-soft">Customers can rate their order on their tracking page once it is delivered. Nothing shows on the website until you choose Show.</p></div>
         {waiting.length === 0 && <p className="rounded-xl bg-sunken px-3.5 py-3 text-sm text-soft">No new reviews to check.</p>}
         {waiting.length > 0 && <ul className="space-y-3">{waiting.map((r) => (
@@ -137,7 +140,7 @@ export default async function Store() {
 
       <section className="card space-y-3">
         <h2>Website extras</h2>
-        <ActionForm action={saveExtras} hidden={{ business: shop.id }} submit="Save" done="Saved." key={`${shop.messenger_url}-${shop.snow_on}`}>
+        <ActionForm action={saveExtras} hidden={{ business: shop.id }} submit="Save" key={`${shop.messenger_url}-${shop.snow_on}`}>
           <Field label="Message us link" name="messenger_url" defaultValue={shop.messenger_url} placeholder="https://m.me/yourpage" inputMode="url"
             hint={<span className="inline-flex items-center gap-1.5"><MessageCircle className="size-4" aria-hidden="true" />The round &ldquo;Message us&rdquo; button on the website opens this. Leave empty to hide the button.</span>} />
           <label className="flex min-h-12 items-center justify-between gap-3">
@@ -146,14 +149,8 @@ export default async function Store() {
           </label>
         </ActionForm>
       </section>
-
-      <section className="card space-y-3">
-        <h2>Free delivery</h2>
-        <ActionForm action={saveFreeDelivery} hidden={{ business: shop.id }} submit="Save" done="Saved." key={shop.free_delivery_min}>
-          <Rupees label="Free in Kathmandu Valley from" name="free_delivery_min" defaultValue={shop.free_delivery_min} required
-            hint={`Orders of ${rs(shop.free_delivery_min)} or more inside the Valley ship free. Outside the Valley, Pick & Drop's rate applies.`} />
-        </ActionForm>
-      </section>
+      </div>
+      </div>
     </div>
   );
 }

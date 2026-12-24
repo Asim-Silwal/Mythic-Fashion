@@ -1,7 +1,10 @@
+import { setBalance } from "@/app/actions";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, ChevronDown, Landmark } from "lucide-react";
 import { BalanceChart } from "@/components/charts/balance";
-import { Empty, Head } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
+import { SectionHead, Tabs } from "@/components/section-tabs";
+import { Empty, Field, Rupees } from "@/components/ui";
 import { addDays, orderNo, rs, showDay, today, usd } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import { CATEGORY_LABEL, type Account, type Category } from "@/lib/types";
@@ -35,11 +38,11 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
   const link = (a?: Account, n?: number) => `/app/accounts?${new URLSearchParams({ ...(a && { account: a }), ...(n && { show: String(n) }) })}`;
 
   return (
-    <div className="space-y-4">
-      <Head title="Accounts"><Link href="/app/settings" className="link inline-flex min-h-11 items-center text-sm">Correct a balance</Link></Head>
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Finances" current="/app/accounts" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
-        <section className="overflow-hidden rounded-3xl bg-hero text-on-hero">
-          <div className="p-5 md:p-6"><h2 className="text-base font-medium text-hero-soft">My Bank</h2><p className="figure mt-2 text-5xl">{rs(bal.my_bank)}</p></div>
+        <section className="overflow-hidden rounded-2xl bg-hero text-on-hero">
+          <div className="p-5 md:p-6"><h2 className="text-base font-medium text-hero-soft">My Bank</h2><p className="figure mt-2 text-4xl">{rs(bal.my_bank)}</p></div>
           <div className="border-t border-hero-line p-5 md:p-6">
             <h2 className="text-base font-medium text-hero-soft">Pick &amp; Drop</h2>
             <dl className="mt-3 space-y-2.5">
@@ -52,15 +55,22 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         <BalanceChart points={points} />
       </div>
 
+      <details className="card group">
+        <summary className="flex min-h-11 items-center justify-between gap-3"><h2>Correct a balance</h2><ChevronDown className="size-5 text-soft transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+        <p className="mt-1 text-sm text-soft">Type the real balance to set your starting amount or fix a difference. The change is added to your transactions.</p>
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          {([["my_bank", "My Bank"], ["pd_available", "Pick & Drop (available)"]] as const).map(([a, name]) => (
+            <ActionForm key={a} action={setBalance} submit={`Update ${a === "my_bank" ? "My Bank" : "Pick & Drop"}`} hidden={{ account: a }} done="Balance updated."
+              confirm={{ title: `Update ${name}?`, body: "The difference is recorded as a transaction.", yes: "Update" }}>
+              <p className="flex justify-between gap-3 border-b border-line pb-2"><span className="font-semibold">{name}</span><span className="money">{rs(bal[a])}</span></p>
+              <Rupees label="Real balance" name="balance" required /><Field label="Note (optional)" name="note" />
+            </ActionForm>
+          ))}
+        </div>
+      </details>
+
       <h2 className="pt-2">Transactions</h2>
-      <nav aria-label="Filter by account" className="chips">
-        {([undefined, "my_bank", "pd_available", "pd_pending"] as const).map((a) => (
-          <Link key={a ?? "all"} href={link(a)} scroll={false} aria-current={a === account ? "page" : undefined}
-            className="chip">
-            {a ? ACCOUNT[a] : "All"}
-          </Link>
-        ))}
-      </nav>
+      <Tabs label="Filter by account" tabs={([undefined, "my_bank", "pd_available", "pd_pending"] as const).map((a) => ({ label: a ? ACCOUNT[a] : "All", href: link(a), on: a === account }))} />
       {found.length === 0 ? <Empty icon={Landmark}>No transactions yet. They appear here as you create orders and expenses.</Empty> : (
         <ul className="card divide-y divide-line py-1 md:py-1">
           {found.slice(0, show).map((t) => (
