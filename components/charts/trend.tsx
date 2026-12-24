@@ -35,7 +35,7 @@ export function Performance({ daily, before, versus, dates }: { daily: Row[]; be
   const vals = [...rows, ...past].map((r) => r[m]), empty = vals.every((v) => v === 0), tone = "var(--viz-profit)";
 
   return (
-    <section aria-labelledby="sales" className="min-w-0 rounded-3xl border border-line bg-card p-5 md:p-6">
+    <section aria-labelledby="sales" className="min-w-0 rounded-2xl border border-line bg-card p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div><h2 id="sales">Sales performance</h2><p className="text-sm text-soft">{dates}</p></div>
         <Toggle label="Show" options={METRICS.map((k) => [k, NAME[k]] as const)} value={m} onChange={(k) => { setM(k); setPicked(undefined); }} />

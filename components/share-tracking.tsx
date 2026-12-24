@@ -44,8 +44,8 @@ export function ShareTracking({ token, customer }: { token: string; orderLabel?:
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      <button type="button" onClick={share} className="btn-plain"><Share className="size-5" aria-hidden="true" />Share link</button>
-      <button type="button" onClick={copy} className="btn-plain">
+      <button type="button" onClick={share} className="btn-plain whitespace-nowrap max-sm:px-2"><Share className="size-5" aria-hidden="true" />Share link</button>
+      <button type="button" onClick={copy} className="btn-plain whitespace-nowrap max-sm:px-2">
         {copied === "yes" ? <Check className="size-5" aria-hidden="true" /> : <Copy className="size-5" aria-hidden="true" />}
         <span aria-live="polite">{copied === "yes" ? "Copied" : copied === "no" ? "Copy failed" : "Copy message"}</span>
       </button>

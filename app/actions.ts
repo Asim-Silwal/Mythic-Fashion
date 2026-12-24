@@ -156,7 +156,8 @@ export async function voidExpense(_: Result, f: FormData) {
 }
 
 export async function saveProduct(_: Result, f: FormData) {
-  return save((d) => {
+  let added: string | undefined;
+  const r = await save(async (d) => {
     const row = {
       name: text(f, "name"),
       cost_per_piece: whole(f, "cost_per_piece", "Cost price per piece"), price_per_piece: whole(f, "price_per_piece", "Selling price per piece"),
@@ -164,8 +165,14 @@ export async function saveProduct(_: Result, f: FormData) {
     };
     if (!row.name) throw new Invalid("Enter a product name");
     const id = text(f, "product");
-    return id ? d.from("products").update(row).eq("id", id) : d.from("products").insert(row);
+    if (id) return d.from("products").update(row).eq("id", id);
+    const made = await d.from("products").insert(row).select("id").single();
+    added = made.data?.id;
+    return made;
   });
+  // A new product opens on its own page, ready for photos, colours and stock
+  if (r.ok && added) redirect(`/app/products/${added}`);
+  return r;
 }
 
 // ---------------------------------------------------------------- products on the website
@@ -194,7 +201,8 @@ function colourFields(f: FormData) {
   if (!name) throw new Invalid("Enter a colour name, for example Pink");
   if (name.length > 40) throw new Invalid("Keep the colour name short");
   if (!/^#[0-9a-f]{6}$/.test(hex)) throw new Invalid("Pick the colour from the colour box");
-  return { name, hex, stock: whole(f, "stock", "Pairs in stock") };
+  // Without a stock box in the form, the count stays as it is
+  return { name, hex, ...(f.has("stock") && { stock: whole(f, "stock", "Pairs in stock") }) };
 }
 
 export async function addColour(_: Result, f: FormData) {
@@ -213,6 +221,24 @@ export async function saveColour(_: Result, f: FormData) {
   });
 }
 
+/** Counts for every colour of a product at once. Only changed ones are written, and never over an order that came in meanwhile. */
+export async function saveStock(_: Result, f: FormData) {
+  return save(async (d) => {
+    const changed = [...f.keys()].filter((k) => k.startsWith("stock-")).map((k) => k.slice(6))
+      .map((id) => ({ id, was: Number(text(f, `was-${id}`)), now: whole(f, `stock-${id}`, "Pairs in stock") })).filter((c) => c.now !== c.was);
+    if (!changed.length) return { error: null };
+    const clash = (name = "A colour") => ({ error: { code: "P0001", message: `${name}: the stock changed while this page was open. Reload the page, then count again.` } });
+    const held = await d.from("product_colours").select("id, name, stock").in("id", changed.map((c) => c.id));
+    if (held.error) return held;
+    for (const c of changed) { const h = held.data.find((x) => x.id === c.id); if (h?.stock !== c.was) return clash(h?.name); }
+    for (const c of changed) {
+      const r = await d.from("product_colours").update({ stock: c.now }).eq("id", c.id).eq("stock", c.was).select("id");
+      if (r.error) return r;
+      if (!r.data.length) return clash(held.data.find((x) => x.id === c.id)?.name);
+    }
+    return { error: null };
+  });
+}
 export async function removeColour(_: Result, f: FormData) {
   return save(async (d) => {
     const r = await d.from("product_colours").delete().eq("id", text(f, "colour")).select("photo");

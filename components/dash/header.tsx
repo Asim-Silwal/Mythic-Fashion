@@ -38,7 +38,7 @@ export function Notifications({ alerts }: { alerts: Alert[] }) {
         <div className="mb-2 flex items-center justify-between"><h2 className="text-xl">Notifications</h2>
           <button type="button" onClick={close} aria-label="Close" className="press -mr-2 grid size-11 place-items-center rounded-xl text-soft hover:bg-sunken"><X className="size-5" aria-hidden="true" /></button></div>
         {alerts.length ? <AlertList alerts={alerts} onPick={close} /> : <p className="py-6 text-soft">Nothing needs you right now.</p>}
-        <Link href="/app/settings" onClick={close} className="link mt-3 inline-flex min-h-11 items-center text-sm">Get new orders as phone notifications</Link>
+        <Link href="/app/settings/account" onClick={close} className="link mt-3 inline-flex min-h-11 items-center text-sm">Get new orders as phone notifications</Link>
       </dialog>
     </>
   );

@@ -1,11 +1,11 @@
+import { setBalance } from "@/app/actions";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, Download, Landmark } from "lucide-react";
+import { ArrowDownLeft, ArrowDownToLine, ArrowUpRight, ChevronDown, Landmark } from "lucide-react";
 import { BalanceChart } from "@/components/charts/balance";
-import { MoneyPanel } from "@/components/dash/money";
-import { PeriodPicker } from "@/components/period-picker";
-import { Empty, Head } from "@/components/ui";
-import { addDays, orderNo, periodRange, rs, showDay, today, usd } from "@/lib/format";
-import { loadMoney } from "@/lib/overview";
+import { ActionForm } from "@/components/action-form";
+import { SectionHead, Tabs } from "@/components/section-tabs";
+import { Empty, Field, Rupees } from "@/components/ui";
+import { addDays, orderNo, rs, showDay, today, usd } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import { CATEGORY_LABEL, type Account, type Category } from "@/lib/types";
 
@@ -23,28 +23,26 @@ const KIND: Record<string, string> = {
   expense: "Expense", refund: "Refund", adjustment: "Balance correction", reversal: "Reversal",
 };
 
-export default async function Accounts({ searchParams }: { searchParams: Promise<{ account?: string; show?: string; period?: string; from?: string; to?: string }> }) {
+export default async function Accounts({ searchParams }: { searchParams: Promise<{ account?: string; show?: string }> }) {
   const sp = await searchParams;
   const account = (Object.keys(ACCOUNT) as Account[]).find((a) => a === sp.account);
   const show = Math.min(1000, Number(sp.show) || 50);
-  const r = periodRange(sp), dates: Record<string, string> = r.period === "custom" ? { period: "custom", from: r.from, to: r.to } : { period: r.period };
   const d = await db();
   let query = d.from("transactions").select("*").order("id", { ascending: false }).limit(show + 1);
   if (account) query = query.eq("account", account);
-  const [balances, found, points, money] = await Promise.all([
+  const [balances, found, points] = await Promise.all([
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")), load<Entry[]>(query),
     load<{ day: string; bank: number; pd: number }[]>(d.rpc("balance_history", { p_from: addDays(today(), -89), p_to: today() })),
-    loadMoney(r),
   ]);
   const bal = Object.fromEntries(balances.map((b) => [b.account, b.balance])) as Record<Account, number>;
-  const link = (a?: Account, n?: number) => `/app/accounts?${new URLSearchParams({ ...(sp.period && dates), ...(a && { account: a }), ...(n && { show: String(n) }) })}`;
+  const link = (a?: Account, n?: number) => `/app/accounts?${new URLSearchParams({ ...(a && { account: a }), ...(n && { show: String(n) }) })}`;
 
   return (
-    <div className="space-y-4">
-      <Head title="Accounts"><Link href="/app/settings" className="link inline-flex min-h-11 items-center text-sm">Correct a balance</Link></Head>
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Finances" current="/app/accounts" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
-        <section className="overflow-hidden rounded-3xl bg-hero text-on-hero">
-          <div className="p-5 md:p-6"><h2 className="text-base font-medium text-hero-soft">My Bank</h2><p className="figure mt-2 text-5xl">{rs(bal.my_bank)}</p></div>
+        <section className="overflow-hidden rounded-2xl bg-hero text-on-hero">
+          <div className="p-5 md:p-6"><h2 className="text-base font-medium text-hero-soft">My Bank</h2><p className="figure mt-2 text-4xl">{rs(bal.my_bank)}</p></div>
           <div className="border-t border-hero-line p-5 md:p-6">
             <h2 className="text-base font-medium text-hero-soft">Pick &amp; Drop</h2>
             <dl className="mt-3 space-y-2.5">
@@ -57,22 +55,22 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         <BalanceChart points={points} />
       </div>
 
-      <section aria-labelledby="earned" className="card md:p-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="earned">Profit and cash</h2>
-          <div className="flex w-full flex-wrap gap-2 md:w-auto"><div className="min-w-0 flex-1"><PeriodPicker base="/app/accounts" period={r.period} from={r.from} to={r.to} today={today()} /></div>
-            <a href={`/api/report?${new URLSearchParams(dates)}`} download className="btn-plain min-h-11 px-4 text-sm"><Download className="size-4" aria-hidden="true" />Report</a></div></div>
-        <MoneyPanel m={money} dates={r.from === r.to ? showDay(r.from) : `${showDay(r.from)} to ${showDay(r.to)}`} />
-      </section>
+      <details className="card group">
+        <summary className="flex min-h-11 items-center justify-between gap-3"><h2>Correct a balance</h2><ChevronDown className="size-5 text-soft transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+        <p className="mt-1 text-sm text-soft">Type the real balance to set your starting amount or fix a difference. The change is added to your transactions.</p>
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          {([["my_bank", "My Bank"], ["pd_available", "Pick & Drop (available)"]] as const).map(([a, name]) => (
+            <ActionForm key={a} action={setBalance} submit={`Update ${a === "my_bank" ? "My Bank" : "Pick & Drop"}`} hidden={{ account: a }} done="Balance updated."
+              confirm={{ title: `Update ${name}?`, body: "The difference is recorded as a transaction.", yes: "Update" }}>
+              <p className="flex justify-between gap-3 border-b border-line pb-2"><span className="font-semibold">{name}</span><span className="money">{rs(bal[a])}</span></p>
+              <Rupees label="Real balance" name="balance" required /><Field label="Note (optional)" name="note" />
+            </ActionForm>
+          ))}
+        </div>
+      </details>
 
       <h2 className="pt-2">Transactions</h2>
-      <nav aria-label="Filter by account" className="chips">
-        {([undefined, "my_bank", "pd_available", "pd_pending"] as const).map((a) => (
-          <Link key={a ?? "all"} href={link(a)} scroll={false} aria-current={a === account ? "page" : undefined}
-            className="chip">
-            {a ? ACCOUNT[a] : "All"}
-          </Link>
-        ))}
-      </nav>
+      <Tabs label="Filter by account" tabs={([undefined, "my_bank", "pd_available", "pd_pending"] as const).map((a) => ({ label: a ? ACCOUNT[a] : "All", href: link(a), on: a === account }))} />
       {found.length === 0 ? <Empty icon={Landmark}>No transactions yet. They appear here as you create orders and expenses.</Empty> : (
         <ul className="card divide-y divide-line py-1 md:py-1">
           {found.slice(0, show).map((t) => (

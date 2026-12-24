@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, Banknote, Box, CircleX, ClipboardList, PackageCheck, Truck, Undo2, Van, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { STATE_LABEL, type OrderState } from "@/lib/types";
+import { STATE_LABEL, type Order, type OrderState } from "@/lib/types";
 import { TitleBar } from "./title-bar";
 
 export function Field({ label, hint, prefix, ...props }: { label: string; hint?: ReactNode; prefix?: string } & Omit<ComponentProps<"input">, "prefix">) {
@@ -33,6 +33,19 @@ export function StateTag({ state }: { state: OrderState }) {
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-semibold ${TONE[state]}`}><Icon className="size-4" aria-hidden="true" />{STATE_LABEL[state]}</span>;
 }
 
+/** Where an order's payment stands. Read from its payment type, step and refund; nothing extra is stored. */
+export function payment(o: Pick<Order, "payment_type" | "state" | "refund_amount" | "bill_total">): [string, string] {
+  const closed = o.state === "cancelled" || o.state === "returned";
+  if (o.payment_type === "prepaid") return !closed || !o.refund_amount ? ["Paid", "bg-good"] : [o.refund_amount < o.bill_total ? "Part refunded" : "Refunded", "bg-soft"];
+  if (closed) return ["Not collected", "bg-soft"];
+  if (o.state === "settled") return ["Paid", "bg-good"];
+  return o.state === "delivered" || o.state === "completed" ? ["Collected", "bg-sun"] : ["Due on delivery", "bg-sun"];
+}
+export function PayTag({ o }: { o: Parameters<typeof payment>[0] }) {
+  const [text, dot] = payment(o);
+  return <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold"><span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />{text}</span>;
+}
+
 export function Row({ label, children, strong }: { label: ReactNode; children: ReactNode; strong?: boolean }) {
   return (
     <div className={`flex items-baseline justify-between gap-4 py-1.5 ${strong ? "mt-1.5 border-t border-line pt-3 text-lg font-bold" : ""}`}>
@@ -62,6 +75,6 @@ export function Delta({ now, prev, upIsGood = true, onHero }: { now: number; pre
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) =>
   <>
-    <header className="flex min-h-12 flex-wrap items-center justify-between gap-3"><h1>{title}</h1>{children}</header>
+    <header className="page-head"><h1>{title}</h1>{children}</header>
     <TitleBar title={title} />
   </>;

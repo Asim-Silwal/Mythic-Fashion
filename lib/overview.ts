@@ -1,8 +1,8 @@
 import type { Day } from "@/components/charts/trend";
-import { addDays, dayOf, orderNo, type periodRange, rs, today } from "./format";
+import { addDays, dayOf, type periodRange, today } from "./format";
 import { db, load } from "./supabase";
 import { WITH_LINES } from "./group-items";
-import { CATEGORY_LABEL, type Account, type Category, type Colour, type Order, type OrderState, type Product, type Totals } from "./types";
+import type { Account, Colour, Order, OrderState, Product, Totals } from "./types";
 
 /** The website says "only N left" from here too */
 export const LOW_STOCK = 5;
@@ -19,7 +19,6 @@ type Reply = { data: unknown; error: { message: string } | null };
 type Item = { product_id: string; quantity: number; price_per_piece: number; orders: { delivered_at: string } };
 type Step = { changed_at: string; undone_at: string | null };
 type Stocked = Pick<Product, "id" | "name" | "photos" | "active" | "on_website" | "price_per_piece" | "cost_per_piece"> & { created_at: string; product_colours: Colour[] };
-export type Activity = { id: string; at: string; title: string; detail: string; href: string; state?: OrderState };
 
 /** Midnight in Nepal, where a day starts */
 export const start = (day: string) => `${day}T00:00:00+05:45`;
@@ -42,11 +41,11 @@ const days = (since: string) => Math.max(0, Math.floor((Date.now() - Date.parse(
 const within = (day: string, from: string, to: string) => day >= from && day <= to;
 const byColour = (list: Colour[]) => [...list].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
 
-/** The dashboard: four numbers, one chart, orders, stock that needs you, and what happened lately */
+/** The dashboard: four numbers, one chart, orders and stock that needs you */
 export async function loadOverview(r: Range) {
-  const d = await db(), t = today();
+  const d = await db();
   const placedFrom = [r.prevFrom, r.chartFrom].sort()[0], opened = start(addDays(r.prevTo, 1));
-  const [x, balances, placed, products, open, reviews, openBefore, recent, steps, expenses, withdrawals] = await Promise.all([
+  const [x, balances, placed, products, open, reviews, openBefore, recent] = await Promise.all([
     load<{ now: Totals; prev: Totals; daily: Day[] }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: placedFrom })),
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
     all<{ created_at: string }>((a, b) => d.from("orders").select("created_at").gte("created_at", start(placedFrom)).lt("created_at", start(addDays(r.to, 1))).order("id").range(a, b)),
@@ -56,12 +55,6 @@ export async function loadOverview(r: Range) {
     // Orders that were still open when the day after the earlier period began
     count(d.from("orders").select("id", { count: "exact", head: true }).lt("created_at", opened).or(`delivered_at.is.null,delivered_at.gte.${opened}`).or(`closed_at.is.null,closed_at.gte.${opened}`)),
     load<Order[]>(d.from("order_summary").select(WITH_LINES).order("order_no", { ascending: false }).limit(5)),
-    load<{ id: number; from_state: OrderState | null; to_state: OrderState; changed_at: string; order_id: string; orders: { order_no: number; customer_name: string } }[]>(
-      d.from("order_state_history").select("id, from_state, to_state, changed_at, order_id, orders(order_no, customer_name)").is("undone_at", null)
-        // One withdrawal settles many orders: that is one event, listed as the withdrawal
-        .or("to_state.neq.settled,from_state.eq.picked_up").order("id", { ascending: false }).limit(6)),
-    load<{ id: string; category: Category; amount: number; note: string; created_at: string }[]>(d.from("expenses").select("id, category, amount, note, created_at").is("voided_at", null).order("created_at", { ascending: false }).limit(6)),
-    load<{ id: string; amount: number; created_at: string }[]>(d.from("withdrawals").select("id, amount, created_at").is("voided_at", null).order("created_at", { ascending: false }).limit(6)),
   ]);
 
   const perDay = new Map<string, number>();
@@ -71,7 +64,7 @@ export async function loadOverview(r: Range) {
 
   const waiting = open.map((o) => {
     const n = days(o.order_state_history.filter((h) => !h.undone_at).map((h) => h.changed_at).sort().at(-1) ?? o.created_at), [limit, todo] = WAIT[o.state as (typeof OPEN)[number]];
-    return { id: o.id, state: o.state, days: n, todo: n >= limit ? todo : null, today: dayOf(o.created_at) === t };
+    return { id: o.id, state: o.state, days: n, todo: n >= limit ? todo : null };
   });
 
   // A product is out when every colour is, and low when any colour is nearly or fully gone. Without colours its stock is not counted.
@@ -81,15 +74,8 @@ export async function loadOverview(r: Range) {
     return { id: p.id, name: p.name, photo: p.photos[0] ?? p.product_colours.find((c) => c.photo)?.photo ?? null, colours, status };
   });
 
-  const VERB: Partial<Record<OrderState, string>> = { processing: "New order", packed: "Order packed", delivery_processed: "Delivery booked", picked_up: "Parcel picked up", delivered: "Order delivered", completed: "Order delivered", settled: "Order delivered", cancelled: "Order cancelled", returned: "Order returned" };
-  const activity: Activity[] = [
-    ...steps.map((h) => ({ id: `s${h.id}`, at: h.changed_at, title: VERB[h.to_state]!, detail: `${orderNo(h.orders.order_no)}, ${h.orders.customer_name}`, href: `/app/orders/${h.order_id}`, state: h.to_state })),
-    ...expenses.map((e) => ({ id: e.id, at: e.created_at, title: e.category === "ads" ? "Ad money loaded" : "Expense recorded", detail: `${rs(e.amount)}, ${e.note || CATEGORY_LABEL[e.category]}`, href: e.category === "ads" ? "/app/ads" : "/app/expenses" })),
-    ...withdrawals.map((w) => ({ id: w.id, at: w.created_at, title: "Cash withdrawn", detail: `${rs(w.amount)} from Pick & Drop`, href: "/app/withdrawals" })),
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6);
-
   return {
-    now: x.now, prev: x.prev, reviews, openBefore, waiting, goods, recent, activity,
+    now: x.now, prev: x.prev, reviews, openBefore, waiting, goods, recent,
     ready: balances.find((b) => b.account === "pd_available")?.balance ?? 0,
     daily: rows.filter((d) => d.day >= r.chartFrom),
     // The earlier dates, to draw behind these. A short period shows two weeks instead, so there is nothing to line up.

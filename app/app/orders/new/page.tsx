@@ -16,7 +16,7 @@ export default async function Page() {
   return (
     <div className="space-y-4">
       <Head title="New order" />
-      {products.length ? <NewOrder products={products} pnd={pnd} /> : <Empty>Add a product first. <Link className="link" href="/app/products">Go to Products</Link></Empty>}
+      {products.length ? <NewOrder products={products} pnd={pnd} /> : <Empty>Add a product first. <Link className="link" href="/app/products/new">Add a product</Link></Empty>}
     </div>
   );
 }

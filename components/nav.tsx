@@ -1,46 +1,31 @@
 "use client";
 
-import { ChartNoAxesCombined, ChevronsUpDown, CircleUserRound, Ellipsis, Globe, Landmark, LogOut, Megaphone, Package, PanelLeft, Plus, ReceiptText, Settings, ArrowDownToLine, Footprints, Store, type LucideIcon } from "lucide-react";
+import { ChartNoAxesCombined, ChevronsUpDown, CircleUserRound, Footprints, Globe, Landmark, LogOut, Package, PanelLeft, Plus, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { signOut } from "@/app/actions";
 import { ThemePicker } from "./theme";
 
-type Item = { href: string; label: string; icon: LucideIcon };
-const HOME: Item = { href: "/app/dashboard", label: "Dashboard", icon: ChartNoAxesCombined };
-const ORDERS: Item = { href: "/app/orders", label: "Orders", icon: Package };
-const MONEY: Item = { href: "/app/accounts", label: "Accounts", icon: Landmark };
-const PRODUCTS: Item = { href: "/app/products", label: "Products", icon: Footprints };
-/** On phones: everything without its own tab */
-export const MORE: Item[] = [
-  MONEY,
-  { href: "/app/withdrawals", label: "Withdrawals", icon: ArrowDownToLine }, { href: "/app/ads", label: "Ad spend", icon: Megaphone },
-  { href: "/app/expenses", label: "Expenses", icon: ReceiptText },
-  { href: "/app/store", label: "Store", icon: Store },
-  { href: "/app/settings", label: "Settings", icon: Settings },
+/** `also`: pages of this section that live at another address */
+type Item = { href: string; label: string; icon: LucideIcon; also?: string[] };
+const SECTIONS: Item[] = [
+  { href: "/app/dashboard", label: "Dashboard", icon: ChartNoAxesCombined },
+  { href: "/app/orders", label: "Orders", icon: Package },
+  { href: "/app/products", label: "Products", icon: Footprints },
+  { href: "/app/finances", label: "Finances", icon: Landmark, also: ["/app/expenses", "/app/ads", "/app/withdrawals", "/app/accounts"] },
+  { href: "/app/settings", label: "Settings", icon: Settings, also: ["/app/store"] },
 ];
-
-const GROUPS: [string, Item[]][] = [["", [HOME, ORDERS]], ["Money", MORE.slice(0, 4)], ["Shop", [PRODUCTS, ...MORE.slice(4)]]];
 export type Shop = { name: string; email: string };
 
 export function Nav({ shop, small, onFold }: { shop: Shop; small: boolean; onFold: () => void }) {
   const path = usePathname();
   const menu = useRef<HTMLDivElement>(null);
-  const on = (h: string) => path.startsWith(h);
+  const on = ({ href, also = [] }: Item) => path !== "/app/orders/new" && [href, ...also].some((h) => path === h || path.startsWith(`${h}/`));
   const text = small ? "sr-only" : "truncate";
-  const side = ({ href, label, icon: Icon }: Item) => (
-    <li key={href}>
-      <Link href={href} aria-current={on(href) ? "page" : undefined} title={small ? label : undefined}
-        className={`press flex min-h-11 items-center gap-3 rounded-xl font-semibold ${small ? "justify-center" : "px-3"} ${on(href) ? "bg-hero text-on-hero" : "text-soft hover:bg-sunken hover:text-ink"}`}>
-        <Icon className={`size-5 shrink-0 ${on(href) ? "text-sun" : ""}`} strokeWidth={on(href) ? 2.4 : 2} aria-hidden="true" /><span className={text}>{label}</span>
-      </Link>
-    </li>
-  );
-  // Phone tab bar: a floating glass capsule (Apple's Liquid Glass style), with a lens that slides to the current tab
-  const tabs: Item[] = [HOME, ORDERS, PRODUCTS, { href: "/app/more", label: "More", icon: Ellipsis }];
-  const current = on("/app/dashboard") ? 0 : on("/app/orders") && !on("/app/orders/new") ? 1 : on(PRODUCTS.href) ? 2
-    : on("/app/more") || MORE.some((m) => on(m.href)) ? 3 : -1;
+  // Phone tab bar: a floating glass capsule (Apple's Liquid Glass style), with a lens that slides to the current tab.
+  // Settings sits behind the account button at the top, so four tabs stay easy to hit.
+  const tabs = SECTIONS.slice(0, 4), current = tabs.findIndex(on);
   return (
     <>
       <nav aria-label="Main" data-theme="dark" className={`side-menu fixed inset-y-0 left-0 z-20 hidden flex-col transition-[width] duration-300 ease-out md:flex print:hidden ${small ? "w-20" : "w-64"}`}>
@@ -52,12 +37,16 @@ export function Nav({ shop, small, onFold }: { shop: Shop; small: boolean; onFol
         </div>
         <div className="px-4 pb-4"><Link href="/app/orders/new" title={small ? "New order" : undefined} className={`btn-sun w-full ${small ? "px-0" : ""}`}><Plus className="size-5 shrink-0" aria-hidden="true" /><span className={text}>New order</span></Link></div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ scrollbarWidth: "thin" }}>
-          {GROUPS.map(([name, items]) => (
-            <div key={name} className={name ? `mt-3 border-t border-line pt-3` : ""}>
-              {name && !small && <p className="px-3 pb-1 text-sm text-soft">{name}</p>}
-              <ul className="space-y-1" aria-label={name || undefined}>{items.map(side)}</ul>
-            </div>
-          ))}
+          <ul className="space-y-1">
+            {SECTIONS.map((x) => { const here = on(x), Icon = x.icon; return (
+              <li key={x.href}>
+                <Link href={x.href} aria-current={here ? "page" : undefined} title={small ? x.label : undefined}
+                  className={`press flex min-h-11 items-center gap-3 rounded-lg font-semibold ${small ? "justify-center" : "px-3"} ${here ? "bg-white/10 text-ink" : "text-soft hover:bg-white/5 hover:text-ink"}`}>
+                  <Icon className={`size-5 shrink-0 ${here ? "text-sun" : ""}`} aria-hidden="true" /><span className={text}>{x.label}</span>
+                </Link>
+              </li>
+            ); })}
+          </ul>
         </div>
         <div className="border-t border-line p-3">
           <button type="button" popoverTarget="account-menu" title={small ? "Account" : undefined} className={`press flex min-h-13 w-full items-center gap-3 rounded-xl text-left hover:bg-sunken ${small ? "justify-center" : "px-2"}`}>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { voidWithdrawal } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ArrowDownToLine } from "lucide-react";
-import { Empty, Head } from "@/components/ui";
+import { SectionHead } from "@/components/section-tabs";
+import { Empty } from "@/components/ui";
 import { WithdrawForm } from "@/components/withdraw-form";
 import { addDays, dayOf, orderNo, rs, showDay, today } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
@@ -23,11 +24,11 @@ export default async function Withdrawals() {
     load<Withdrawal[]>(d.from("withdrawal_list").select("*").order("created_at", { ascending: false }).limit(50)),
   ]);
   return (
-    <div className="space-y-4">
-      <Head title="Withdrawals" />
-      <section className="rounded-3xl bg-hero p-5 text-on-hero md:p-6">
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Finances" current="/app/withdrawals" />
+      <section className="rounded-2xl bg-hero p-5 text-on-hero md:p-6">
         <h2 className="text-base font-medium text-hero-soft">{balance.balance < 0 ? "You owe Pick & Drop" : "Ready to withdraw from Pick & Drop"}</h2>
-        <p className="figure mt-2 text-5xl">{rs(Math.abs(balance.balance))}</p>
+        <p className="figure mt-2 text-4xl">{rs(Math.abs(balance.balance))}</p>
         {balance.balance < 0 && <p className="mt-3 text-hero-soft">They take this from your next COD cash.</p>}
       </section>
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">

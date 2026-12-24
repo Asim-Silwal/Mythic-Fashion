@@ -3,7 +3,8 @@ import { ActionForm } from "@/components/action-form";
 import { ExpenseForm } from "@/components/expense-form";
 import { ArrowDownToLine, Boxes, Megaphone, PackageOpen, ReceiptText, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
-import { Empty, Head } from "@/components/ui";
+import { SectionHead } from "@/components/section-tabs";
+import { Empty } from "@/components/ui";
 import { rs, showDay, today } from "@/lib/format";
 import { db, load } from "@/lib/supabase";
 import { CATEGORY_LABEL, NOT_IN_PROFIT, type Category } from "@/lib/types";
@@ -18,10 +19,10 @@ export default async function Expenses() {
   const list = await load<Expense[]>((await db()).from("expenses").select("*").is("voided_at", null)
     .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(100));
   return (
-    <div className="space-y-4">
-      <Head title="Expenses" />
+    <div className="space-y-4 md:space-y-6">
+      <SectionHead section="Finances" current="/app/expenses" />
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      <section className="card"><ExpenseForm today={today()} /><p className="mt-4 text-sm text-soft">Paying for ads? <Link href="/app/ads" className="link">Use Ad spend</Link>, which converts dollars for you.</p></section>
+      <section className="card"><ExpenseForm today={today()} /><p className="mt-4 text-sm text-soft">Paying for ads? <Link href="/app/ads" className="link">Use Advertising</Link>, which converts dollars for you.</p></section>
       <div className="space-y-3">
       <h2 className="pt-2 lg:pt-0">Latest expenses</h2>
       {list.length === 0 ? <Empty icon={ReceiptText}>No expenses yet. Stock you buy, extra packaging and other costs go here.</Empty> : (

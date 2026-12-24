@@ -8,7 +8,7 @@ import type { Good } from "@/lib/overview";
 import { Find, Pager, Th, Thumb, useTable } from "./table";
 
 const lasts = (d: number) => (d < 14 ? `about ${d} ${d === 1 ? "day" : "days"}` : d < 90 ? `about ${Math.round(d / 7)} weeks` : `about ${Math.round(d / 30)} months`);
-const page = (g: Good) => `/app/products?product=${g.id}#p-${g.id}`;
+const page = (g: Good) => `/app/products/${g.id}`;
 
 /** What each product sold beside what is left of it, colour by colour */
 export function ProductsPanel({ goods, low }: { goods: Good[]; low: number }) {
@@ -65,7 +65,7 @@ export function ProductsPanel({ goods, low }: { goods: Good[]; low: number }) {
             })}
           </tbody>
         </table>
-      ) : <p className="mt-3 border-y border-line py-10 text-center text-soft">{!goods.length ? <>Nothing to show yet. <Link href="/app/products?add=1" className="link">Add your first product</Link></> : t.q ? "No product matches." : "Nothing here. That is good news."}</p>}
+      ) : <p className="mt-3 border-y border-line py-10 text-center text-soft">{!goods.length ? <>Nothing to show yet. <Link href="/app/products/new" className="link">Add your first product</Link></> : t.q ? "No product matches." : "Nothing here. That is good news."}</p>}
       <Pager t={t} noun="products" />
       {goods.length > 0 && <p className="mt-4 max-w-prose text-sm text-soft">Sold and revenue are for the dates you chose, before order discounts. Stock is what is left now. It is kept by colour: products have no sizes recorded. Orders take their pairs out of it, and put them back when they are cancelled or returned.</p>}
     </>
