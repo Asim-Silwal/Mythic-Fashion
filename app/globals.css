@@ -1,7 +1,8 @@
-/* Hallmark · v2.0.0 · redesign: full (shop look: palette, type, surfaces) · system: pine and marigold kept by request · tone: warm, aesthetic · type: Fraunces SOFT for shop headings, Bricolage wordmark, system body · hero: giant MOJA word in Gluten cream on pine, the cut-out sock floating over it · signature: the cut-out sock over MOJA · genre: editorial */
-/* Hallmark · critique: the shop read cool and clinical (grey-green paper, white cards, a grotesque on every head); now warm oat paper, espresso ink, warm shadows and a soft serif carry the cosy feel, while pine and marigold stay the only colours */
+/* Hallmark · v6.0.0 · redesign: interactive, original system kept by request · palette: oat ground, pine, marigold for the main action; the hero turns through the soft grounds of the same set · type: Fraunces SOFT headings, system body, Gluten for the word MOJA (Nepali for socks, keep it) · idea: photos you handle: drag, throw, and look into with a lens */
 /* Hallmark · waive 7a, 48 (.a5-sheet, .label-frame): the printed parcel label must be pure black on white paper · waive 48, 47a, 62, 29, 10b (dialog backdrop, .liquid-glass, .liquid-sun, .tab-lens, .glass, .title-bar, .swipe-*): the owner app's chrome, outside this shop-hero redesign, kept as DESIGN.md specifies */
 /* Hallmark · waive 48 ([data-theme="light"][data-shop]): the shop's own declared theme block of tokens (Floor 1 allows a declared theme block); the linter reads only the first token block */
+/* Astryx (used by the shop) sits above the base styles and below our own components */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 @import "tailwindcss";
 
 /* Pine and marigold (saipatri). Every colour in the app comes from these names. */
@@ -90,7 +91,9 @@
 
 @layer components {
   /* The shop's centred column: the measure stays put at any width, the gutters grow */
-  .shop-wrap { @apply mx-auto w-full max-w-6xl px-4 md:px-8; }
+  .shop-wrap { @apply mx-auto w-full max-w-7xl px-5 md:px-10; }
+  /* The space between the sections of a page */
+  .shop-gap { @apply pt-20 md:pt-32; }
   .font-mark { font-family: var(--font-mark), system-ui, sans-serif; }
   .font-chunk { font-family: var(--font-chunk), var(--font-mark), sans-serif; font-weight: 900; }
   /* The cut-out sock floats over the giant word with a soft shadow on the pine */
@@ -205,7 +208,137 @@
   .grow-x { transform-origin: left; animation: grow-x 520ms var(--ease-out) backwards; }
 }
 
+/* The shop's shared pieces: one heading size, one link style, one set of timings */
+@layer components {
+  .shop-h1 { @apply text-balance text-[clamp(2.625rem,6vw,5.5rem)] leading-[1]; font-family: var(--font-warm), Georgia, serif; font-weight: 500; letter-spacing: -0.03em; }
+  .shop-h2 { @apply text-balance text-[clamp(1.875rem,3.2vw,2.75rem)] leading-[1.12]; }
+  /* Devanagari needs room above and below the line */
+  [data-shop][lang="ne"] :is(h1, h2, h3) { line-height: 1.35; letter-spacing: 0; }
+  [data-shop][lang="ne"] .shop-h1 { font-size: clamp(2.125rem, 4.6vw, 4rem); font-weight: 700; }
+  .nav-link { @apply inline-flex min-h-11 items-center font-semibold text-ink; background: linear-gradient(var(--brand), var(--brand)) left calc(50% + 0.9rem) / 0 2px no-repeat; transition: background-size 300ms var(--ease-out); }
+  .nav-link[aria-current="page"] { background-size: 100% 2px; }
+
+  /* The opening stage. Each ground sets the colours that read on it. */
+  .stage { position: relative; overflow: hidden; color: var(--stage-ink); transition: color 500ms; }
+  [data-tone] { --ground: var(--sunken); --stage-word: var(--brand); --stage-ink: var(--ink); --cutout-shade: rgb(60 40 20 / 0.28); }
+  [data-tone="1"] { --ground: var(--hero); --stage-word: var(--on-hero); --stage-ink: var(--on-hero); --cutout-shade: rgb(0 0 0 / 0.45); }
+  [data-tone="2"] { --ground: var(--sun-soft); }
+  [data-tone="3"] { --ground: var(--brand-soft); }
+  .stage-ground { position: absolute; inset: 0; background: var(--ground); }
+  /* The next ground opens out from behind the socks */
+  .stage-ground-in { animation: ground 1000ms var(--ease-out); }
+  .deck { position: relative; height: 104vw; max-height: 70svh; container-type: size; isolation: isolate; cursor: grab; touch-action: pan-y; user-select: none; --px: 0; --py: 0; --drag: 0px; }
+  .deck[data-drag] { cursor: grabbing; }
+  .hero-moja { position: absolute; inset: 0 0 auto; padding-top: 5cqh; text-align: center; font-size: min(26.5cqw, 54cqh); line-height: 0.82; color: var(--stage-word); pointer-events: none; white-space: nowrap; transform: translate(calc(var(--px) * -10px), calc(var(--py) * -6px)); transition: color 500ms, transform 500ms ease-out; }
+  .hero-moja > span { display: inline-block; animation: drop 900ms var(--ease-spring) backwards; }
+  /* One sock on stage at a time: the others wait a full width away and slide in */
+  .hero-feet { --size: min(100cqh, 104cqw); position: absolute; left: 50%; top: 0; height: var(--size); max-width: none; aspect-ratio: 1; object-fit: contain; object-position: top; transform-origin: top; z-index: calc(0 - var(--d)); transform: translateX(calc(-50% + var(--o) * var(--step) + var(--drag) + var(--px) * (18px - var(--d) * 10px))) scale(calc(1 - var(--d) * 0.24)); --step: 100cqw; transition: transform 900ms var(--ease-out), opacity 500ms; }
+  .deck[data-drag] .hero-feet { transition: opacity 500ms; }
+  .hero-feet[data-far="true"] { opacity: 0; }
+  .stage-copy { position: relative; display: grid; gap: 1rem; padding-block: 0.5rem 2.25rem; }
+  /* These sit inside the page's scroll padding; without this, focusing one scrolls the stage away */
+  .stage-copy :is(a, button) { scroll-margin-block: -6rem; }
+  .stage-title { text-wrap: balance; font-family: var(--font-warm), Georgia, serif; font-weight: 500; letter-spacing: -0.03em; line-height: 1.02; font-size: clamp(2.25rem, 4.2vw, 4.25rem); }
+  [data-shop][lang="ne"] .stage-title { font-size: clamp(1.875rem, 3.2vw, 3.25rem); font-weight: 700; }
+  .stage-controls { order: -1; display: flex; align-items: center; justify-content: center; }
+  .hero-play:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+  .hero-dot { @apply grid h-11 w-12 place-items-center; }
+  .hero-dot > span { position: relative; width: 2.25rem; height: 3px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, currentColor 32%, transparent); }
+  .hero-dot[aria-pressed="true"] > span { background: color-mix(in srgb, currentColor 50%, transparent); }
+  .hero-dot[aria-pressed="true"] > span:empty { background: currentColor; }
+  .hero-dot i { position: absolute; inset: 0; background: currentColor; transform-origin: left; animation: grow-x 6s linear; }
+  .stage:has(:focus-visible) .hero-dot i, .deck[data-drag] ~ .stage-copy .hero-dot i { animation-play-state: paused; }
+  @media (min-width: 64rem) {
+    /* One full screen under the header; the page then slides up over it (see sink) */
+    .stage { height: clamp(34rem, calc(100svh - 5rem), 60rem); }
+    .deck { position: absolute; inset: 0; height: auto; max-height: none; }
+    .hero-feet { --size: min(88cqh, 54cqw); }
+    .stage-copy { position: absolute; inset: auto 0 0; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 1rem; padding-bottom: 1.75rem; pointer-events: none; }
+    .stage-copy > * { pointer-events: auto; }
+    .stage-title { max-width: 7.2em; }
+    .stage-controls { order: 0; }
+    .stage-side { justify-self: end; width: min(19rem, 23vw); }
+  }
+  /* Keeps the page above the stage it slides over */
+  .over-stage { position: relative; z-index: 1; background: var(--paper); }
+
+  /* One photo at a time, to swipe, drag or throw */
+  .slides { position: relative; display: flex; height: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; cursor: grab; user-select: none; }
+  .slides[data-free] { scroll-snap-type: none; }
+  .slides[data-drag] { cursor: grabbing; }
+  .slides::-webkit-scrollbar { display: none; }
+  .slide { flex: none; width: 100%; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; background: var(--sunken); }
+
+  /* A sock on its own stage; --tint is the picked colour */
+  .feature { display: grid; gap: 1.5rem; overflow: hidden; border-radius: 0.25rem; background: color-mix(in oklab, var(--tint, var(--sunken)) 16%, var(--card)); transition: background-color 600ms; }
+  .feature-photo { aspect-ratio: 1; min-width: 0; }
+  @media (min-width: 64rem) { .feature { gap: 0; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } .feature-photo { aspect-ratio: auto; height: clamp(32rem, 78svh, 46rem); } }
+
+  /* The washing line. --sag (0 to 1) is how far down the rope is at each peg. */
+  .ropes { --drop: clamp(1.25rem, 4vw, 3.5rem); position: relative; z-index: 1; padding-block: 2.5rem calc(var(--drop) + 2.25rem); scroll-margin-top: 1rem; pointer-events: none; }
+  .ropes li { pointer-events: auto; }
+  .rope { position: relative; padding-inline: 4%; }
+  .rope + .rope { margin-top: 1.5rem; }
+  .rope svg { position: absolute; left: 0; top: 0; width: 100%; height: var(--drop); overflow: visible; }
+  .rope path { fill: none; stroke: var(--hero-soft); stroke-width: 2px; }
+  .rope ol { display: grid; justify-items: center; }
+  .rope li { position: relative; width: min(82%, 9rem); transform: translateY(calc(var(--sag) * var(--drop))); }
+  .peg { position: absolute; z-index: 1; left: 50%; top: -0.55rem; width: 0.5rem; height: 1.4rem; margin-left: -0.25rem; border-radius: 2px; background: var(--sun); }
+  .pegged { display: block; transform-origin: 50% 0; }
+  .peg-card, .peg-empty { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 0.2rem; }
+  .peg-card { padding: 4%; background: var(--card); box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 0.3); }
+  .peg-card img { border-radius: 0.1rem; }
+  .peg-empty { display: grid; place-items: center; border: 1.5px dashed color-mix(in srgb, var(--hero-soft) 45%, transparent); color: var(--hero-soft); font-weight: 600; transition: border-color 300ms, color 300ms; }
+  .peg-empty[data-next="true"] { border-color: var(--sun); color: var(--sun); }
+  .build-photo { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 0.25rem; background: var(--sunken); transition: transform 450ms var(--ease-spring); user-select: none; }
+  .build-photo[data-can="true"] { cursor: grab; }
+  .build-photo[data-carried] { z-index: 2; cursor: grabbing; transition: none; box-shadow: 0 2rem 4rem rgb(0 0 0 / 0.4); }
+  .build-type { min-height: 2.75rem; font-size: 1.125rem; font-weight: 600; color: var(--hero-soft); border-bottom: 2px solid transparent; transition: color 200ms, border-color 200ms; }
+  .build-type[aria-pressed="true"] { color: var(--on-hero); border-color: var(--sun); }
+  .build-mix { @apply inline-flex min-h-12 items-center gap-2.5 rounded-xl border border-hero-soft px-5 font-semibold disabled:opacity-45; }
+
+  /* A photo to look into: --x and --y follow the pointer */
+  .inspect { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; --lens-r: 0px; transition: --lens-r 320ms var(--ease-out); -webkit-touch-callout: none; user-select: none; }
+  .inspect[data-on="lens"] { --lens-r: clamp(5rem, 9vw, 8rem); }
+  .inspect > img { width: 100%; height: 100%; object-fit: cover; transform-origin: var(--x, 50%) var(--y, 50%); -webkit-user-drag: none; }
+  .inspect-base { transition: transform 550ms var(--ease-out); }
+  .inspect[data-on="pan"] > .inspect-base { transform: scale(2.2); }
+  .inspect > .inspect-lens { position: absolute; inset: 0; pointer-events: none; transform: scale(2.4); clip-path: circle(calc(var(--lens-r) / 2.4) at var(--x) var(--y)); }
+  .inspect-ring { position: absolute; left: var(--x); top: var(--y); width: calc(var(--lens-r) * 2); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 3px var(--card), 0 12px 32px rgb(40 26 12 / 0.35); transition: opacity 200ms; }
+  .inspect[data-on="lens"] > .inspect-ring { opacity: 1; }
+  .for-touch { display: none; }
+  @media (hover: none) { .for-mouse { display: none; } .for-touch { display: inline; } }
+
+  /* The line drawings take the shop's own colours */
+  .figure-line { --hairline-plate: var(--paper); --hairline-hi: var(--brand); --hairline-edge: var(--brand-ink); --hairline-mid: var(--viz-base); --hairline-lo: var(--line); }
+  @media (hover: hover) {
+    .nav-link:hover { background-size: 100% 2px; }
+      .hero-dot:hover > span { background: color-mix(in srgb, currentColor 60%, transparent); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* A new pair swings to rest on its peg; a full line sways once, end to end */
+    .pegged { animation: swing 1500ms ease-out backwards; }
+    .ropes[data-full="true"] .rope li { animation: sway 900ms calc(1500ms + var(--i) * 90ms) ease-in-out; }
+    .stage-copy { animation: rise 800ms 450ms var(--ease-out) backwards; }
+    /* Tied to the scroll, so nothing waits hidden: photos open up, and headings are wiped in */
+    @supports (animation-timeline: view()) {
+      @media (min-width: 64rem) { .stage { animation: sink linear both; animation-timeline: scroll(root); animation-range: 0 100svh; } }
+      .settle { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+      .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
+      .shop-h2 { animation: wipe linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
+    }
+  }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@property --lens-r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@keyframes sink { to { transform: translateY(45%); } }
+@keyframes ground { from { clip-path: circle(0 at 50% 45%); } to { clip-path: circle(120% at 50% 45%); } }
+@keyframes drop { from { transform: translateY(-120%) rotate(-8deg); } }
+@keyframes reveal { from { clip-path: inset(22% 6% 0 6%); } to { clip-path: inset(0); } }
+@keyframes wipe { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20%); } }
+@keyframes swing { 0% { rotate: 0deg; } 18% { rotate: 13deg; } 40% { rotate: -9deg; } 60% { rotate: 5deg; } 80% { rotate: -2deg; } 100% { rotate: 0deg; } }
+@keyframes sway { 35% { translate: 0 -0.9rem; rotate: -5deg; } 70% { translate: 0 0.2rem; rotate: 3deg; } }
+@keyframes settle { from { scale: 1.1; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow-y { from { transform: scaleY(0); } }
 @keyframes grow-x { from { transform: scaleX(0); } }

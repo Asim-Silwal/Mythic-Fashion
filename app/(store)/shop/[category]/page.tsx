@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProductGrid } from "@/components/store/product";
+import { ProductTabs } from "@/components/store/product-tabs";
 import { CATEGORY, type ProductCategory } from "@/lib/shop";
 import { getCatalog } from "@/lib/store";
 import { getT } from "@/lib/lang-server";
@@ -24,9 +24,9 @@ export default async function ShopCategory({ params }: Props) {
   // Socks for everyone show in every list
   const list = products.filter((p) => p.category === c || p.category === "unisex");
   return (
-    <div className="shop-wrap space-y-5 pt-5 md:pt-8">
-      <h1>{t(TITLE[c]!)}</h1>
-      {list.length ? <ProductGrid products={list} /> : <p className="rounded-[1.25rem] bg-card p-8 text-center text-soft">{t("soonCategory")}</p>}
+    <div className="shop-wrap pt-12 md:pt-20">
+      <h1 className="shop-h2 mb-8 md:mb-12">{t(TITLE[c]!)}</h1>
+      {list.length ? <ProductTabs products={list} sortable /> : <p className="rounded-2xl border border-line bg-card p-8 text-center text-soft">{t("soonCategory")}</p>}
     </div>
   );
 }

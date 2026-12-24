@@ -4,6 +4,7 @@ import { MessageCircle } from "lucide-react";
 import { Snow, SnowToggle } from "@/components/store/snow";
 import { CartButton, CartProvider } from "@/components/store/cart";
 import { LangProvider, LangSwitch } from "@/components/store/lang";
+import { ShopNav } from "@/components/store/shop-nav";
 import { getT } from "@/lib/lang-server";
 import { getCatalog } from "@/lib/store";
 
@@ -21,50 +22,48 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const [{ shop, products }, { lang, t, money }] = await Promise.all([getCatalog(), getT()]);
   const name = shop.name || "Mythic Essentials";
-  const nav = [["/shop", t("shopAll")], ["/shop/ladies", t("ladies")], ["/shop/men", t("men")]] as const;
+  const nav = [{ href: "/shop", label: t("shopAll") }, { href: "/shop/ladies", label: t("ladies") }, { href: "/shop/men", label: t("men") }];
   return (
     <div data-theme="light" data-shop lang={lang} className="flex min-h-dvh flex-col bg-paper text-ink" style={{ colorScheme: "light" }}>
       <LangProvider lang={lang}>
       <CartProvider products={products} freeMin={shop.free_delivery_min}>
-        <p className="bg-sun px-4 py-2 text-center text-sm font-semibold text-on-sun">
-          <span className="sm:hidden">{t("topBarShort", { min: money(shop.free_delivery_min) })}</span>
-          <span className="hidden sm:inline">{t("topBar", { min: money(shop.free_delivery_min) })} <span aria-hidden="true" className="mx-1.5 text-sun-ink">/</span> {t("topBarCod")}</span>
-        </p>
-        <header className="sticky top-0 z-30 bg-hero text-on-hero">
-          <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 md:h-20 md:gap-6 md:px-8">
+        <header className="sticky top-0 z-30 bg-paper text-ink">
+          <div className="shop-wrap grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 md:h-20 md:grid-cols-[1fr_auto_1fr]">
+            <ShopNav links={nav} className="hidden gap-8 md:flex" />
             <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label={t("home", { name })}>
               <img src="/brand/mark.png" width={36} height={36} alt="" className="size-9 shrink-0 rounded-lg" />
-              <span className="font-mark truncate text-xl font-bold tracking-[-0.02em] text-on-hero">{name}</span>
+              <span className="font-mark truncate text-lg font-bold tracking-[-0.02em] md:text-[1.375rem]">{name}</span>
             </Link>
-            <nav aria-label="Shop" className="absolute left-1/2 hidden -translate-x-1/2 gap-1 rounded-full bg-on-hero p-1.5 md:flex">
-              {nav.map(([href, label]) => <Link key={href} href={href} className="rounded-full px-5 py-2 font-semibold text-hero transition-colors hover:bg-brand-soft">{label}</Link>)}
-            </nav>
-            <div className="ml-auto flex items-center gap-2 text-ink"><LangSwitch /><CartButton /></div>
+            <div className="flex items-center justify-end gap-2"><LangSwitch /><CartButton /></div>
           </div>
-          <nav aria-label="Shop" className="chips mx-auto max-w-6xl px-4 pb-2.5 text-ink md:hidden">
-            {nav.map(([href, label]) => <Link key={href} href={href} className="chip min-h-10">{label}</Link>)}
-          </nav>
+          <ShopNav links={nav} className="shop-wrap flex gap-7 pb-1 md:hidden" />
         </header>
         {/* Pages centre themselves in .shop-wrap, so the home page photo can run edge to edge */}
-        <main className="w-full flex-1 pb-16">{children}</main>
-        <footer data-snow className="bg-hero text-hero-soft">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-[2fr_1fr_1fr] md:px-8">
-            <div>
-              <p className="font-mark text-2xl font-bold text-on-hero">{name}</p>
-              <p className="mt-2">{[shop.address, shop.phone].filter(Boolean).join(" · ")}</p>
-              {shop.phone && <a href={`tel:${shop.phone}`} className="mt-3 inline-flex min-h-11 items-center font-semibold text-on-hero underline underline-offset-4">{t("call", { phone: shop.phone })}</a>}
+        <main className="w-full flex-1 overflow-x-clip">{children}</main>
+        <footer data-snow className="mt-24 bg-hero text-hero-soft md:mt-36">
+          <div className="shop-wrap grid grid-cols-2 gap-x-6 gap-y-10 pb-24 pt-14 md:gap-x-10 md:pb-20 md:pt-20 lg:grid-cols-[1.6fr_1fr_1.4fr_1fr]">
+            <div className="col-span-2 lg:col-span-1">
+              <p className="font-mark text-2xl font-bold tracking-[-0.02em] text-on-hero">{name}</p>
+              <p className="mt-3 max-w-xs">{t("topBar", { min: money(shop.free_delivery_min) })}</p>
             </div>
-            <div className="flex flex-col"><p className="mb-1 font-semibold text-on-hero">{t("footerShop")}</p>
-              {nav.map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center hover:text-on-hero">{label}</Link>)}</div>
-            <div className="flex flex-col"><p className="mb-1 font-semibold text-on-hero">{t("footerHelp")}</p>
+            <nav aria-label={t("footerShop")} className="flex flex-col">
+              <h2 className="mb-1 text-base text-on-hero">{t("footerShop")}</h2>
+              {nav.map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-11 items-center self-start hover:text-on-hero">{label}</Link>)}</nav>
+            <div className="flex flex-col">
+              <h2 className="mb-1 text-base text-on-hero">{t("footerHelp")}</h2>
               <p className="py-2.5">{t("codAllNepal")}</p>
               <p className="py-2.5">{t("days")}</p>
               {shop.snow_on && <SnowToggle />}</div>
+            <div className="flex flex-col">
+              <h2 className="mb-1 text-base text-on-hero">{t("footerContact")}</h2>
+              {shop.address && <p className="py-2.5">{shop.address}</p>}
+              {shop.phone && <a href={`tel:${shop.phone}`} className="inline-flex min-h-11 items-center self-start hover:text-on-hero">{t("call", { phone: shop.phone })}</a>}
+              {shop.messenger_url && <a href={shop.messenger_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center self-start hover:text-on-hero">{t("messageUs")}</a>}</div>
           </div>
         </footer>
         {shop.messenger_url && (
           <a href={shop.messenger_url} target="_blank" rel="noopener noreferrer" aria-label={t("messageUsAria")}
-            className="press fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-[var(--lg-shadow)] md:bottom-8 md:right-8 md:h-14 md:w-auto md:gap-2 md:px-5 md:font-semibold">
+            className="press fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center rounded-full border-2 border-on-hero bg-brand text-on-brand shadow-[var(--lg-shadow)] md:bottom-8 md:right-8 md:h-14 md:w-auto md:gap-2 md:px-5 md:font-semibold">
             <MessageCircle className="size-6" aria-hidden="true" /><span className="hidden md:inline">{t("messageUs")}</span>
           </a>
         )}
