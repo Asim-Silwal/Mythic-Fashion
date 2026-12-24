@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Keeps the login fresh and sends signed-out visitors to /login.
+// Keeps the login fresh and sends signed-out visitors to /login (except on the shop pages).
 export async function proxy(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return new NextResponse("Setup needed: copy .env.example to .env.local, add your Supabase URL and key, then restart.", { status: 503 });
@@ -21,9 +21,10 @@ export async function proxy(req: NextRequest) {
   // instead of a network round trip to Supabase on every page. Expired tokens are still refreshed.
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims?.sub;
-  const onLogin = req.nextUrl.pathname === "/login";
-  if (!user && !onLogin) return go("/login");
-  if (user && onLogin) return go("/dashboard");
+  const path = req.nextUrl.pathname;
+  const onLogin = path === "/login";
+  if (!user && !onLogin && !isShop(path)) return go("/login");
+  if (user && onLogin) return go("/app/dashboard");
   return res;
 
   function go(path: string) {
@@ -31,6 +32,12 @@ export async function proxy(req: NextRequest) {
     res.cookies.getAll().forEach((c) => r.cookies.set(c));
     return r;
   }
+}
+
+/** The shop website: open to everyone. The owner's session still refreshes here, for the owner preview. */
+function isShop(path: string) {
+  return path === "/" || path === "/shop" || path.startsWith("/shop/") || path.startsWith("/p/") || path === "/checkout"
+    || path.startsWith("/api/shop/");
 }
 
 // Logo and icon files stay public, so the sign-in page and browser tab can show them.

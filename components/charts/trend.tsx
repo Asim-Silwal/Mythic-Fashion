@@ -60,7 +60,7 @@ export function Trend({ daily }: { daily: Day[] }) {
       </Frame>
       <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4 text-sm text-soft">
         <p>{metric === "net_profit" ? "Green is profit, red is loss. " : ""}Touch or hover over a column for details.</p>
-        {!at.month && at.delivered + at.returned > 0 && <Link className="link inline-flex min-h-11 items-center" href={`/orders?day=${at.day}`}>See this day&rsquo;s orders</Link>}
+        {!at.month && at.delivered + at.returned > 0 && <Link className="link inline-flex min-h-11 items-center" href={`/app/orders?day=${at.day}`}>See this day&rsquo;s orders</Link>}
       </div>
       <AsTable head={[rows[0].month ? "Month" : "Day", "Profit", "Sales", "Ad spend", "Orders"]}
         rows={rows.filter((r) => r.revenue || r.net_profit || r.delivered).reverse().map((r) => [r.name, rs(r.net_profit), rs(r.revenue), rs(r.ads), r.delivered])} />

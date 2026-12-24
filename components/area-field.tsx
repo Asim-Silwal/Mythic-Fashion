@@ -9,18 +9,24 @@ type Props = {
   onPick?: (area: string | null) => void;
   /** Shown under the box in place of the usual hint, e.g. the delivery charge */
   status?: ReactNode;
+  /** Where the branch list comes from: the app's signed-in route, or the shop's public one */
+  source?: string;
 };
 type Branch = { n: string; m: string; d: string; a: string[] };
 
-let loaded: Promise<Branch[]> | null = null;
-function loadBranches() {
-  loaded ??= fetch("/api/pnd/branches").then(async (r) => {
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "Could not load Pick & Drop branches");
-    return j.branches as Branch[];
-  });
-  loaded.catch(() => { loaded = null; }); // try again next time
-  return loaded;
+const loaded = new Map<string, Promise<Branch[]>>();
+function loadBranches(source: string) {
+  let p = loaded.get(source);
+  if (!p) {
+    p = fetch(source).then(async (r) => {
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not load Pick & Drop branches");
+      return j.branches as Branch[];
+    });
+    loaded.set(source, p);
+    p.catch(() => loaded.delete(source)); // try again next time
+  }
+  return p;
 }
 
 const SHOW = 40;   // branches listed at once
@@ -30,7 +36,7 @@ const CHIPS = 10;  // areas shown per branch before "more"
  * Pick & Drop's destination picker, as in their dashboard: search a branch, area, district or
  * municipality, then tap an area under its branch. Sends "AREA · BRANCH" as the form field "area".
  */
-export function AreaField({ label = "Delivery area", required = true, defaultValue = "", defaultQuery = "", onPick, status }: Props) {
+export function AreaField({ label = "Delivery area", required = true, defaultValue = "", defaultQuery = "", onPick, status, source = "/api/pnd/branches" }: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -46,7 +52,7 @@ export function AreaField({ label = "Delivery area", required = true, defaultVal
 
   function prefetch() {
     if (branches) return;
-    loadBranches().then(setBranches, (e: Error) => setError(e.message));
+    loadBranches(source).then(setBranches, (e: Error) => setError(e.message));
   }
 
   function show() {

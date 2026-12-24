@@ -37,7 +37,7 @@ export default async function Bill(props: Props) {
     <main data-theme="light" className="min-h-dvh bg-paper text-black print:bg-white">
       <div className="mx-auto max-w-[148mm] p-4 print:max-w-none print:p-0">
         <div className="mb-4 grid grid-cols-2 gap-3 print:hidden">
-          <Link href={`/orders/${o.id}`} className="btn-plain">Back to order</Link>
+          <Link href={`/app/orders/${o.id}`} className="btn-plain">Back to order</Link>
           <PrintButton id={o.id} name={labelFileName(o)} />
         </div>
         <p className="mb-3 text-center text-sm text-soft print:hidden">Prints on A5 paper. On a phone it opens the share menu with the label as a PDF. <a href={`/bill/${o.id}/pdf`} target="_blank" className="underline underline-offset-2">Open as PDF</a></p>

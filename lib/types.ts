@@ -1,3 +1,5 @@
+import type { ProductCategory, ProductTag } from "./shop";
+
 export const STATES = ["processing", "packed", "delivery_processed", "picked_up", "delivered", "completed",
   "settled", "cancelled", "returned"] as const;
 export type OrderState = (typeof STATES)[number];
@@ -22,7 +24,12 @@ export type Order = {
   pieces: number; covered: number; remaining: number; fee_share: number;
   revenue: number; product_cost: number; delivery_cost: number; packaging: number; profit: number;
 };
-export type Product = { id: string; name: string; cost_per_piece: number; price_per_piece: number; active: boolean; pieces_sold: number };
+export type Product = {
+  id: string; name: string; cost_per_piece: number; price_per_piece: number; active: boolean; pieces_sold: number;
+  description: string; category: ProductCategory; tag: ProductTag | null;
+  on_website: boolean; sort: number; photos: string[];
+};
+export type Colour = { id: string; product_id: string; name: string; hex: string; stock: number; sort: number; photo: string | null };
 export type Business = { id: string; name: string; phone: string; address: string; pnd_webhook_key: string };
 export type Account = "my_bank" | "pd_pending" | "pd_available";
 

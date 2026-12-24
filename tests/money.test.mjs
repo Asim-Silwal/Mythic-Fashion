@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { makeDb, signIn, OTHER } from "./db.mjs";
+import { makeDb, signIn, OTHER, USER } from "./db.mjs";
 
 async function setup() {
   const db = await makeDb();
@@ -233,7 +233,7 @@ test("tracking link: a signed-out customer sees progress and items only, never p
   const token = (await s.db.query("select track_token from orders where id=$1", [id])).rows[0].track_token;
   await s.db.exec("reset role; select set_config('request.jwt.claim.sub','',false); set role anon;");
   const t = (await s.db.query("select track_order($1) t", [token])).rows[0].t;
-  assert.deepEqual(Object.keys(t).sort(), ["created_at", "customer", "history", "items", "order_no", "shop", "state"]);
+  assert.deepEqual(Object.keys(t).sort(), ["can_review", "created_at", "customer", "history", "items", "order_no", "reviewed", "shop", "state"]);
   assert.equal(t.state, "delivery_processed");
   assert.deepEqual(t.items, [{ name: "Women socks", quantity: 2 }]);
   assert.ok(t.history.length >= 2 && t.history.every((h) => Object.keys(h).sort().join() === "at,state"));
@@ -353,4 +353,167 @@ test("Pick & Drop: status history is read, the furthest step wins", async () => 
   assert.equal(await step("package_pickup_1st_attempt_failed"), null);
   assert.equal(await step("waiting_for_drop_off"), null);
   assert.equal(await step("Out For Delivery"), "picked_up");
+});
+
+test("website products: need a price, a photo and a colour in stock; colours stay in their own shop", async () => {
+  const s = await setup();
+  const on = (fields) => s.db.query(`update products set ${fields} where id=$1`, [s.women.id]);
+  await assert.rejects(on("on_website = true"), /photo/);
+  await on("photos = array['x/a.webp']");
+  await assert.rejects(on("on_website = true"), /colour with stock/);
+  await s.db.query("insert into product_colours (product_id, name, hex, stock) values ($1,'Pink','#e3a3a6',0)", [s.women.id]);
+  await assert.rejects(on("on_website = true"), /colour with stock/);
+  await s.db.query("update product_colours set stock = 4 where product_id=$1", [s.women.id]);
+  await on("on_website = true");
+  // Selling out later keeps it on the website, shown as sold out
+  await s.db.query("update product_colours set stock = 0 where product_id=$1", [s.women.id]);
+  await on("description = 'Soft'");
+  await assert.rejects(on("price_per_piece = 0"), /selling price/);
+  await assert.rejects(s.db.query("insert into product_colours (product_id, name) values ($1,'pink ')", [s.women.id]));
+  await assert.rejects(s.db.query("insert into product_colours (product_id, name, hex) values ($1,'Red','red')", [s.women.id]));
+  // Another shop sees none of it and cannot add colours to this product
+  await signIn(s.db, OTHER);
+  assert.equal((await s.db.query("select * from product_colours")).rows.length, 0);
+  await assert.rejects(s.db.query("insert into product_colours (product_id, name) values ($1,'Blue')", [s.women.id]));
+  assert.equal((await s.db.query("update product_colours set stock = 99 returning id")).rows.length, 0);
+});
+
+test("shop catalogue: visitors see only website products of the shop, never costs", async () => {
+  const s = await setup();
+  await s.db.query("update products set photos = array['x/a.webp'] where id=$1", [s.women.id]);
+  await s.db.query("insert into product_colours (product_id, name, hex, stock) values ($1,'Pink','#e3a3a6',120),($1,'Blue','#8e9db1',0)", [s.women.id]);
+  await s.db.query("update products set on_website = true where id=$1", [s.women.id]);
+  await s.db.query("insert into hero_slides (photo, headline, link) values ('x/h.webp','Warm feet','/shop/ladies')");
+  await assert.rejects(s.db.query("insert into hero_slides (photo, link) values ('x/h.webp','https://evil.example')"));
+  const slugs = (await s.db.query("select name, slug from products order by name")).rows;
+  assert.deepEqual(slugs.map((r) => r.slug), ["men-socks", "women-socks"]);
+  await s.db.query("insert into products (name, cost_per_piece, price_per_piece) values ('Women socks', 1, 2)");
+  assert.equal((await s.db.query("select slug from products order by created_at desc limit 1")).rows[0].slug, "women-socks-2");
+  await s.db.exec("reset role; set role anon;");
+  const c = (await s.db.query("select shop_catalog() c")).rows[0].c;
+  assert.equal(c.shop.free_delivery_min, 799);
+  assert.equal(c.products.length, 1);
+  assert.equal(c.products[0].slug, "women-socks");
+  assert.equal(c.products[0].cost_per_piece, undefined);
+  assert.deepEqual(c.products[0].colours.map((x) => [x.name, x.stock]), [["Blue", 0], ["Pink", 50]]);
+  assert.deepEqual(c.slides.map((x) => x.headline), ["Warm feet"]);
+  await assert.rejects(s.db.query("select * from products"));
+  await assert.rejects(s.db.query("select * from hero_slides"));
+  // Asking for a preview without being the owner changes nothing
+  assert.equal((await s.db.query("select shop_catalog(true) c")).rows[0].c.products.length, 1);
+  // The owner previews every product that has a photo
+  await s.db.query("reset role");
+  await s.db.query("update products set photos = array['x/m.webp'] where id=$1", [s.men.id]);
+  await signIn(s.db, USER);
+  const p = (await s.db.query("select shop_catalog(true) c")).rows[0].c;
+  assert.equal(p.preview, true);
+  assert.deepEqual(p.products.map((x) => x.slug).sort(), ["men-socks", "women-socks"]);
+  await signIn(s.db, OTHER);
+  assert.equal((await s.db.query("select shop_catalog(true) c")).rows[0].c.preview, false);
+});
+
+test("website orders: only the shop's server can place them; prices, stock and free delivery are worked out here", async () => {
+  const s = await setup();
+  await s.db.query("update products set photos = array['x/a.webp'] where id=$1", [s.women.id]);
+  const pink = (await s.db.query("insert into product_colours (product_id, name, hex, stock) values ($1,'Pink','#e3a3a6',5) returning id", [s.women.id])).rows[0].id;
+  await s.db.query("update products set on_website = true, price_per_piece = 130 where id=$1", [s.women.id]);
+  await s.db.exec("reset role; update businesses set shop_key_hash = encode(sha256(convert_to('secret', 'UTF8')), 'hex'); set role anon;");
+  const place = (key, { qty = 2, phone = "9812345678", valley = true, rate = 100, id = randomUUID() } = {}) =>
+    s.db.query("select place_web_order($1,$2,'Pratistha  Shrestha',$3,'TINKUNE','BANESHWOR','Near the school','',$4::jsonb,$5,$6) r",
+      [key, id, phone, JSON.stringify([{ product_id: s.women.id, colour_id: pink, quantity: qty }]), rate, valley]).then((x) => x.rows[0].r);
+
+  await assert.rejects(place("guess"), /closed/);
+  await assert.rejects(place("secret", { phone: "12345" }), /10-digit/);
+  await assert.rejects(place("secret", { qty: 6 }), /Only 5 pairs left in Pink/);
+
+  // 2 pairs = Rs 260: under Rs 799, so the customer pays delivery
+  const a = await place("secret", { qty: 2, phone: "+977 981-234-5678" });
+  assert.equal(a.items_total, 260);
+  assert.equal(a.delivery_free, false);
+  assert.equal(a.bill_total, 360);
+  await s.db.exec("reset role;");
+  let o = (await s.db.query("select * from orders where order_no=$1", [a.order_no])).rows[0];
+  assert.equal(o.phone, "9812345678");
+  assert.equal(o.customer_name, "Pratistha Shrestha");
+  assert.equal(o.source, "website");
+  assert.equal(o.state, "processing");
+  assert.equal(o.delivery_payer, "customer");
+  assert.equal((await s.db.query("select product_name from order_items where order_id=$1", [o.id])).rows[0].product_name, "Women socks · Pink");
+  const stock = async () => (await s.db.query("select stock from product_colours where id=$1", [pink])).rows[0].stock;
+  assert.equal(await stock(), 3);
+
+  // Cancelling puts the pairs back; the same order sent twice is placed once
+  await signIn(s.db, USER);
+  await s.db.query("select close_order($1,'cancelled',0)", [o.id]);
+  assert.equal(await stock(), 5);
+  await s.db.exec("reset role; update product_colours set stock = 20; set role anon;");
+  const id = randomUUID();
+  const b = await place("secret", { qty: 7, phone: "9800000001", id });
+  assert.equal(b.delivery_free, true);
+  assert.equal(b.bill_total, 910);
+  assert.equal((await place("secret", { qty: 7, phone: "9800000001", id })).order_no, b.order_no);
+  // Outside the Valley there is no free delivery
+  const c = await place("secret", { qty: 7, phone: "9800000002", valley: false, rate: 150 });
+  assert.equal(c.bill_total, 1060);
+  // Three orders an hour per number at most
+  await place("secret", { qty: 1, phone: "9800000003" });
+  await place("secret", { qty: 1, phone: "9800000003" });
+  await place("secret", { qty: 1, phone: "9800000003" });
+  await assert.rejects(place("secret", { qty: 1, phone: "9800000003" }), /several orders/);
+  // Visitors still cannot read orders
+  await assert.rejects(s.db.query("select * from orders"));
+});
+
+test("discount codes and reviews", async () => {
+  const s = await setup();
+  await s.db.query("update products set photos = array['x/a.webp'] where id=$1", [s.women.id]);
+  const pink = (await s.db.query("insert into product_colours (product_id, name, hex, stock) values ($1,'Pink','#e3a3a6',40) returning id", [s.women.id])).rows[0].id;
+  await s.db.query("update products set on_website = true, price_per_piece = 130 where id=$1", [s.women.id]);
+  await s.db.query("insert into discount_codes (code, kind, value, min_order, max_uses) values ('WINTER50','amount',50,500,1),('TEN','percent',10,0,null)");
+  await assert.rejects(s.db.query("insert into discount_codes (code, kind, value) values ('lower','amount',5)"));
+  await s.db.exec("reset role; update businesses set shop_key_hash = encode(sha256(convert_to('secret', 'UTF8')), 'hex'); set role anon;");
+  const check = async (code, items) => (await s.db.query("select check_code($1,$2) r", [code, items])).rows[0].r;
+  assert.equal((await check("winter50", 650)).discount, 50);
+  assert.match((await check("WINTER50", 260)).message, /Rs 500 or more/);
+  assert.match((await check("NOPE", 900)).message, /isn't valid/);
+  assert.equal((await check("TEN", 650)).discount, 65);
+  const place = (qty, phone, code = "", valley = true) => s.db.query(
+    "select place_web_order('secret',$1,'Sita Rai',$2,'TINKUNE','KOTESHWOR','Near the temple','',$3::jsonb,100,$4,$5) r",
+    [randomUUID(), phone, JSON.stringify([{ product_id: s.women.id, colour_id: pink, quantity: qty }]), valley, code]).then((x) => x.rows[0].r);
+  // 7 pairs = Rs 910, minus 50 = 860: still free in the Valley
+  const a = await place(7, "9811111111", "winter50");
+  assert.equal(a.discount, 50);
+  assert.equal(a.bill_total, 860);
+  assert.equal(a.delivery_free, true);
+  await assert.rejects(place(7, "9811111112", "WINTER50"), /fully used/);
+  // 6 pairs = 780 minus 10% (78) = 702: under 799, so delivery is charged
+  const b = await place(6, "9811111113", "TEN");
+  assert.equal(b.bill_total, 702 + 100);
+
+  // Reviews: only after delivery, once, and hidden until approved
+  await s.db.exec("reset role;");
+  const o = (await s.db.query("select id, track_token from orders where order_no=$1", [a.order_no])).rows[0];
+  assert.equal((await s.db.query("select discount_code from orders where id=$1", [o.id])).rows[0].discount_code, "WINTER50");
+  await s.db.exec("set role anon;");
+  await assert.rejects(s.db.query("select submit_review($1,5,'Lovely')", [o.track_token]), /can't be reviewed/);
+  await signIn(s.db, USER);
+  await s.db.query("select advance_order($1,'processing')", [o.id]);
+  await s.db.query("select advance_order($1,'packed')", [o.id]);
+  await s.db.query("select advance_order($1,'delivery_processed')", [o.id]);
+  await s.db.query("select advance_order($1,'picked_up')", [o.id]);
+  await s.db.exec("reset role; set role anon;");
+  assert.equal((await s.db.query("select track_order($1) r", [o.track_token])).rows[0].r.can_review, true);
+  await assert.rejects(s.db.query("select submit_review($1,5,'x','reviews/someone-else/x.webp')", [o.track_token]), /photo/);
+  await s.db.query("select submit_review($1,5,'So soft and warm')", [o.track_token]);
+  await assert.rejects(s.db.query("select submit_review($1,4,'Again')", [o.track_token]), /can't be reviewed/);
+  let cat = (await s.db.query("select shop_catalog() c")).rows[0].c;
+  assert.equal(cat.reviews.length, 0);
+  await signIn(s.db, USER);
+  await s.db.query("update reviews set status='approved'");
+  await s.db.exec("reset role; set role anon;");
+  cat = (await s.db.query("select shop_catalog() c")).rows[0].c;
+  assert.deepEqual(cat.reviews.map((r) => [r.name, r.area, r.rating, r.body]), [["Sita", "Koteshwor", 5, "So soft and warm"]]);
+  assert.equal(cat.reviews[0].products[0], s.women.id);
+  await assert.rejects(s.db.query("select * from reviews"));
+  await assert.rejects(s.db.query("select * from discount_codes"));
 });

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         body: notice.cod
           ? `${notice.customer} got the parcel. ${rs(notice.cash)} is ready to withdraw at Pick & Drop.`
           : `${notice.customer} got the parcel.`,
-        url: `/orders/${notice.order_id}`, tag: `delivered-${notice.order_id}`,
+        url: `/app/orders/${notice.order_id}`, tag: `delivered-${notice.order_id}`,
       }, (endpoint) => db.rpc("pnd_forget_push", { p_key: key, p_endpoint: endpoint }));
     }
   }

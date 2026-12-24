@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
 import { signIn } from "@/app/actions";
 
 export const metadata = { title: "Sign in" };
@@ -16,7 +17,7 @@ export default function Login() {
       <h2 className="mb-6 text-2xl">Sign in to Mythic Essentials</h2>
       <ActionForm action={signIn} submit="Sign in" busy="Signing in…">
         <Field label="Email" name="email" type="email" autoComplete="username" required />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordField label="Password" name="password" autoComplete="current-password" required />
       </ActionForm>
       </div></div>
     </main>

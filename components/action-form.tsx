@@ -19,11 +19,18 @@ type Props = {
   disabled?: boolean;
   done?: string;
   onDone?: () => void;
+  /** After a successful save, fold away the section (<details>) the form sits in */
+  closeOnDone?: boolean;
 };
 
-export function ActionForm({ action, children, submit, busy = "Saving…", submitClass = "btn-main w-full", className = "space-y-4", confirm, hidden, disabled, done, onDone }: Props) {
-  const [state, run, pending] = useActionState(action, {});
+export function ActionForm({ action, children, submit, busy = "Saving…", submitClass = "btn-main w-full", className = "space-y-4", confirm, hidden, disabled, done, onDone, closeOnDone }: Props) {
   const form = useRef<HTMLFormElement>(null);
+  // Fold the section away as soon as the save succeeds: the page refresh that follows may rebuild this form
+  const [state, run, pending] = useActionState(async (prev: Result, data: FormData) => {
+    const r = await action(prev, data);
+    if (r.ok && closeOnDone) form.current?.closest("details")?.removeAttribute("open");
+    return r;
+  }, {});
   const dialog = useRef<HTMLDialogElement>(null);
   useSheetDrag(dialog);
   // Same id until the save succeeds, so a retry or double tap never records twice

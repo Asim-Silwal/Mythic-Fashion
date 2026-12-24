@@ -42,7 +42,7 @@ async function save(work: (d: Db) => PromiseLike<Reply>): Promise<Result> {
 export async function signIn(_: Result, f: FormData): Promise<Result> {
   const { error } = await (await db()).auth.signInWithPassword({ email: text(f, "email"), password: String(f.get("password") ?? "") });
   if (error) return { error: error.status === 400 ? "Email or password is wrong." : "Could not sign in. Check your connection, then try again." };
-  redirect("/orders");
+  redirect("/app/orders");
 }
 
 export async function signOut() {
@@ -68,7 +68,7 @@ export async function createOrder(_: Result, f: FormData): Promise<Result> {
     const area = await findArea(text(f, "area")).catch(() => null);
     if (area) await (await db()).from("orders").update({ pnd_branch: area.branch, pnd_area: area.area }).eq("id", id);
   }
-  redirect(`/orders/${id}`);
+  redirect(`/app/orders/${id}`);
 }
 
 export async function advanceOrder(_: Result, f: FormData) {
@@ -144,6 +144,257 @@ export async function saveProduct(_: Result, f: FormData) {
   });
 }
 
+// ---------------------------------------------------------------- products on the website
+
+const CATEGORIES = ["ladies", "men", "kids", "unisex"];
+const TAGS = ["best_seller", "new"];
+
+export async function saveProductShop(_: Result, f: FormData) {
+  return save((d) => {
+    const category = text(f, "category"), tag = text(f, "tag");
+    if (!CATEGORIES.includes(category)) throw new Invalid("Pick who it is for");
+    if (tag && !TAGS.includes(tag)) throw new Invalid("Pick a label");
+    const description = text(f, "description");
+    if (description.length > 2000) throw new Invalid("Keep the description under 2,000 letters");
+    const sort = text(f, "sort") ? whole(f, "sort", "Place on the page") : 0;
+    return d.from("products").update({ description, category, tag: tag || null, sort }).eq("id", text(f, "product"));
+  });
+}
+
+export async function setOnWebsite(_: Result, f: FormData) {
+  return save((d) => d.from("products").update({ on_website: text(f, "on") === "1" }).eq("id", text(f, "product")));
+}
+
+function colourFields(f: FormData) {
+  const name = text(f, "name"), hex = text(f, "hex").toLowerCase();
+  if (!name) throw new Invalid("Enter a colour name, for example Pink");
+  if (name.length > 40) throw new Invalid("Keep the colour name short");
+  if (!/^#[0-9a-f]{6}$/.test(hex)) throw new Invalid("Pick the colour from the colour box");
+  return { name, hex, stock: whole(f, "stock", "Pairs in stock") };
+}
+
+export async function addColour(_: Result, f: FormData) {
+  return save(async (d) => {
+    const row = colourFields(f), product_id = text(f, "product");
+    const { count } = await d.from("product_colours").select("id", { count: "exact", head: true }).eq("product_id", product_id);
+    const r = await d.from("product_colours").insert({ ...row, product_id, sort: count ?? 0 });
+    return r.error?.code === "23505" ? { error: { code: "P0001", message: `${row.name} is already on this product` } } : r;
+  });
+}
+
+export async function saveColour(_: Result, f: FormData) {
+  return save(async (d) => {
+    const r = await d.from("product_colours").update(colourFields(f)).eq("id", text(f, "colour"));
+    return r.error?.code === "23505" ? { error: { code: "P0001", message: "Another colour already has that name" } } : r;
+  });
+}
+
+export async function removeColour(_: Result, f: FormData) {
+  return save(async (d) => {
+    const r = await d.from("product_colours").delete().eq("id", text(f, "colour")).select("photo");
+    const photo = r.data?.[0]?.photo;
+    if (!r.error && photo) await d.storage.from("shop").remove([photo]);
+    return r;
+  });
+}
+
+const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
+
+/** Checks an uploaded photo and returns it with its file ending */
+function photoFile(f: FormData) {
+  const file = f.get("photo");
+  if (!(file instanceof File) || !file.size) throw new Invalid("Pick a photo");
+  if (!PHOTO_TYPES.includes(file.type)) throw new Invalid("Use a JPG, PNG or WebP photo");
+  if (file.size > 5 * 1024 * 1024) throw new Invalid("That photo is too large. Try another one");
+  return { file, ext: file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg" };
+}
+
+/** Sets (or with no photo, clears) the photo customers see when they pick this colour */
+export async function colourPhoto(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "colour");
+    const { data: c, error } = await d.from("product_colours").select("business_id, product_id, photo").eq("id", id).single();
+    if (error || !c) return { error: error ?? { message: "Colour not found" } };
+    let path: string | null = null;
+    if (text(f, "do") !== "remove") {
+      const { file, ext } = photoFile(f);
+      path = `${c.business_id}/${c.product_id}/colour-${crypto.randomUUID()}.${ext}`;
+      const up = await d.storage.from("shop").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+      if (up.error) { console.error(up.error); throw new Invalid("Could not upload the photo. Check your connection, then try again."); }
+    }
+    const r = await d.from("product_colours").update({ photo: path }).eq("id", id);
+    if (r.error && path) await d.storage.from("shop").remove([path]);
+    if (!r.error && c.photo) await d.storage.from("shop").remove([c.photo]);
+    return r;
+  });
+}
+
+/** Adds one photo (already made small in the browser) to the end of a product's photos */
+export async function uploadPhoto(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "product"), { file, ext } = photoFile(f);
+    const { data: p, error } = await d.from("products").select("business_id, photos").eq("id", id).single();
+    if (error || !p) return { error: error ?? { message: "Product not found" } };
+    if (p.photos.length >= 8) throw new Invalid("A product can have 8 photos. Remove one first");
+    const path = `${p.business_id}/${id}/${crypto.randomUUID()}.${ext}`;
+    const up = await d.storage.from("shop").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+    if (up.error) { console.error(up.error); throw new Invalid("Could not upload the photo. Check your connection, then try again."); }
+    const r = await d.from("products").update({ photos: [...p.photos, path] }).eq("id", id);
+    if (r.error) await d.storage.from("shop").remove([path]);
+    return r;
+  });
+}
+
+/** Removes a photo, or moves it to the front so it becomes the card photo */
+export async function editPhoto(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "product"), path = text(f, "path"), cover = text(f, "do") === "cover";
+    const { data: p, error } = await d.from("products").select("photos").eq("id", id).single();
+    if (error || !p) return { error: error ?? { message: "Product not found" } };
+    if (!p.photos.includes(path)) throw new Invalid("That photo is already gone. Refresh the page");
+    const rest = p.photos.filter((x: string) => x !== path);
+    const r = await d.from("products").update({ photos: cover ? [path, ...rest] : rest }).eq("id", id);
+    if (!r.error && !cover) await d.storage.from("shop").remove([path]);
+    return r;
+  });
+}
+
+// ---------------------------------------------------------------- the shop's front page
+
+async function uploadShopPhoto(d: Db, f: FormData, folder: string) {
+  const { file, ext } = photoFile(f);
+  const { data: b } = await d.rpc("current_business_id");
+  if (!b) throw new Invalid("Please sign in again");
+  const path = `${b}/${folder}/${crypto.randomUUID()}.${ext}`;
+  const up = await d.storage.from("shop").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+  if (up.error) { console.error(up.error); throw new Invalid("Could not upload the photo. Check your connection, then try again."); }
+  return path;
+}
+
+/** A new slide starts from its photo; the words are added after */
+export async function addSlide(_: Result, f: FormData) {
+  return save(async (d) => {
+    const path = await uploadShopPhoto(d, f, "hero");
+    const { count } = await d.from("hero_slides").select("id", { count: "exact", head: true });
+    if ((count ?? 0) >= 4) { await d.storage.from("shop").remove([path]); throw new Invalid("The slideshow holds 4 slides. Remove one first"); }
+    const r = await d.from("hero_slides").insert({ photo: path, sort: count ?? 0, button: "Shop socks", link: "/shop" });
+    if (r.error) await d.storage.from("shop").remove([path]);
+    return r;
+  });
+}
+
+export async function slidePhoto(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "slide");
+    const { data: s, error } = await d.from("hero_slides").select("photo").eq("id", id).single();
+    if (error || !s) return { error: error ?? { message: "Slide not found" } };
+    const path = await uploadShopPhoto(d, f, "hero");
+    const r = await d.from("hero_slides").update({ photo: path }).eq("id", id);
+    await d.storage.from("shop").remove([r.error ? path : s.photo]);
+    return r;
+  });
+}
+
+export async function saveSlide(_: Result, f: FormData) {
+  return save((d) => {
+    const headline = text(f, "headline"), line = text(f, "line"), button = text(f, "button"), link = text(f, "link") || "/";
+    if (!headline) throw new Invalid("Write a headline");
+    if (headline.length > 80) throw new Invalid("Keep the headline under 80 letters");
+    if (line.length > 160) throw new Invalid("Keep the line under 160 letters");
+    if (button.length > 30) throw new Invalid("Keep the button words short");
+    if (!/^\/[a-zA-Z0-9/_\-?=&#.]*$/.test(link)) throw new Invalid("Pick where the button goes");
+    const sort = text(f, "sort") ? whole(f, "sort", "Place") : 0;
+    return d.from("hero_slides").update({ headline, line, button, link, sort }).eq("id", text(f, "slide"));
+  });
+}
+
+export async function removeSlide(_: Result, f: FormData) {
+  return save(async (d) => {
+    const r = await d.from("hero_slides").delete().eq("id", text(f, "slide")).select("photo");
+    const photo = r.data?.[0]?.photo;
+    if (!r.error && photo) await d.storage.from("shop").remove([photo]);
+    return r;
+  });
+}
+
+// ---------------------------------------------------------------- discount codes, reviews, website extras
+
+export async function addCode(_: Result, f: FormData) {
+  return save(async (d) => {
+    const code = text(f, "code").toUpperCase().replace(/\s+/g, "");
+    if (!/^[A-Z0-9]{3,20}$/.test(code)) throw new Invalid("Use 3 to 20 letters or numbers, like WINTER50");
+    const kind = text(f, "kind") === "percent" ? "percent" : "amount";
+    const value = whole(f, "value", kind === "percent" ? "Percent off" : "Rupees off");
+    if (value < 1) throw new Invalid("Enter how much it takes off");
+    if (kind === "percent" && value > 90) throw new Invalid("A percent code can take off at most 90%");
+    const min_order = text(f, "min_order") ? whole(f, "min_order", "Minimum order") : 0;
+    const max_uses = text(f, "max_uses") ? whole(f, "max_uses", "Times it can be used") || null : null;
+    const ends_on = /^\d{4}-\d{2}-\d{2}$/.test(text(f, "ends_on")) ? text(f, "ends_on") : null;
+    const r = await d.from("discount_codes").insert({ code, kind, value, min_order, max_uses, ends_on });
+    return r.error?.code === "23505" ? { error: { code: "P0001", message: `${code} already exists` } } : r;
+  });
+}
+
+export async function toggleCode(_: Result, f: FormData) {
+  return save((d) => d.from("discount_codes").update({ active: text(f, "active") === "1" }).eq("id", text(f, "code")));
+}
+
+export async function removeCode(_: Result, f: FormData) {
+  return save((d) => d.from("discount_codes").delete().eq("id", text(f, "code")));
+}
+
+export async function decideReview(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "review"), status = text(f, "status");
+    if (status === "delete") {
+      const r = await d.from("reviews").delete().eq("id", id).select("photo");
+      const photo = r.data?.[0]?.photo;
+      if (!r.error && photo) await d.storage.from("shop").remove([photo]);
+      return r;
+    }
+    if (!["approved", "hidden", "pending"].includes(status)) throw new Invalid("Pick show or hide");
+    return d.from("reviews").update({ status }).eq("id", id);
+  });
+}
+
+export async function saveExtras(_: Result, f: FormData) {
+  return save((d) => {
+    let url = text(f, "messenger_url");
+    if (url && !/^https?:\/\//.test(url)) url = `https://${url}`;
+    url = url.replace(/^http:\/\//, "https://");
+    if (url && !/^https:\/\/(m\.me|ig\.me|(www\.)?facebook\.com|(www\.)?instagram\.com)\/[A-Za-z0-9._/?=&-]+$/.test(url))
+      throw new Invalid("Paste your m.me, Facebook or Instagram link, like https://m.me/mythicfashion");
+    return d.from("businesses").update({ messenger_url: url, snow_on: f.get("snow_on") === "on" }).eq("id", text(f, "business"));
+  });
+}
+
+/** The grand photo across the top of the shop: set a new one, or with do=remove go back to the stand-in */
+export async function heroPhoto(_: Result, f: FormData) {
+  return save(async (d) => {
+    const id = text(f, "business");
+    const { data: b, error } = await d.from("businesses").select("hero_image").eq("id", id).single();
+    if (error || !b) return { error: error ?? { message: "Shop not found" } };
+    const path = text(f, "do") === "remove" ? null : await uploadShopPhoto(d, f, "hero");
+    const r = await d.from("businesses").update({ hero_image: path }).eq("id", id);
+    if (r.error && path) await d.storage.from("shop").remove([path]);
+    if (!r.error && b.hero_image) await d.storage.from("shop").remove([b.hero_image]);
+    return r;
+  });
+}
+
+export async function saveIntro(_: Result, f: FormData) {
+  return save((d) => {
+    const intro_headline = text(f, "intro_headline"), intro_line = text(f, "intro_line");
+    if (intro_headline.length > 80) throw new Invalid("Keep the headline under 80 letters");
+    if (intro_line.length > 160) throw new Invalid("Keep the line under 160 letters");
+    return d.from("businesses").update({ intro_headline, intro_line }).eq("id", text(f, "business"));
+  });
+}
+
+export async function saveFreeDelivery(_: Result, f: FormData) {
+  return save((d) => d.from("businesses").update({ free_delivery_min: whole(f, "free_delivery_min", "Free delivery from") }).eq("id", text(f, "business")));
+}
+
 export async function saveShop(_: Result, f: FormData) {
   return save((d) => {
     if (!text(f, "name")) throw new Invalid("Enter your shop name");
@@ -217,7 +468,7 @@ export async function forgetTestParcel(_: Result, f: FormData): Promise<Result> 
 /** Deletes an order for good, with its money entries. From the order page it then goes back to the list. */
 export async function deleteOrder(_: Result, f: FormData): Promise<Result> {
   const r = await save((d) => d.rpc("delete_order", { p_order: text(f, "order") }));
-  if (r.ok && f.get("back")) redirect("/orders");
+  if (r.ok && f.get("back")) redirect("/app/orders");
   return r;
 }
 
@@ -236,7 +487,7 @@ export async function testPush(): Promise<Result> {
   const d = await db();
   const { data: subs } = await d.from("push_subscriptions").select("endpoint, p256dh, auth");
   if (!pushReady()) return { error: "Notifications are not set up yet: add the two VAPID keys in Vercel." };
-  const sent = await sendPush(subs ?? [], { title: "Notifications are on", body: "You'll get a message here when Pick & Drop delivers an order.", url: "/dashboard", tag: "test" },
+  const sent = await sendPush(subs ?? [], { title: "Notifications are on", body: "You'll get a message here when Pick & Drop delivers an order.", url: "/app/dashboard", tag: "test" },
     (endpoint) => d.from("push_subscriptions").delete().eq("endpoint", endpoint).then());
   return sent ? { ok: Date.now() } : { error: "No phone received it. Turn notifications on again on this phone." };
 }

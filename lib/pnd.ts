@@ -168,3 +168,29 @@ export function pndPhone(phone: string) {
   const d = phone.replace(/\D/g, "").replace(/^977(?=\d{10}$)/, "");
   return /^\d{10}$/.test(d) ? d : null;
 }
+
+const VALLEY = new Set(["kathmandu", "lalitpur", "bhaktapur", "kathmandu valley"]);
+
+/** Inside Kathmandu Valley: the branch is in Kathmandu, Lalitpur or Bhaktapur district (or is named for the Valley) */
+export function isValley(b: Branch) {
+  return VALLEY.has(b.district.trim().toLowerCase()) || VALLEY.has(b.name.trim().toLowerCase());
+}
+
+const rates = new Map<string, { at: number; amount: number }>();
+
+/** pndRate, remembered for 6 hours per area, so shoppers looking around don't call Pick & Drop every time */
+export async function pndRateCached(branch: string, area: string) {
+  const key = `${branch}|${area}`, hit = rates.get(key);
+  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.amount;
+  const amount = await pndRate(branch, area);
+  rates.set(key, { at: Date.now(), amount });
+  return amount;
+}
+
+/** A picked "AREA · BRANCH" with whether it is inside the Valley */
+export async function findDelivery(label: string) {
+  const a = await findArea(label);
+  if (!a) return null;
+  const b = (await pndBranches()).find((x) => x.name === a.branch)!;
+  return { ...a, valley: isValley(b) };
+}

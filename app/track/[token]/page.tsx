@@ -4,16 +4,18 @@ import { cache } from "react";
 import { Box, Check, CircleX, ClipboardList, Heart, House, Truck, Undo2, Van, type LucideIcon } from "lucide-react";
 import { orderNo, showTime } from "@/lib/format";
 import { db } from "@/lib/supabase";
+import { ReviewForm } from "@/components/review-form";
 import type { OrderState } from "@/lib/types";
 
 // The customer's page: the shop name, their first name, order number, what they ordered, and where it is.
 // No surname, phone, address or prices, so a forwarded link shows almost nothing private.
 
-type Props = { params: Promise<{ token: string }> };
+type Props = { params: Promise<{ token: string }>; searchParams?: Promise<{ placed?: string }> };
 type Tracked = {
   shop: string; customer?: string; order_no: number; state: OrderState; created_at: string;
   items: { name: string; quantity: number }[];
   history: { state: OrderState; at: string }[];
+  can_review?: boolean; reviewed?: boolean;
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -48,6 +50,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function TrackPage(props: Props) {
   const o = await getOrder((await props.params).token);
   if (!o) notFound();
+  // Just ordered on the website: say so, and how to come back here
+  const placed = (await props.searchParams)?.placed === "1";
 
   const stopped = o.state === "cancelled" || o.state === "returned";
   const at = STEPS.findIndex((s) => s.from.includes(o.state));
@@ -68,6 +72,14 @@ export default async function TrackPage(props: Props) {
         <img src="/brand/mark.png" alt="" width={40} height={40} className="size-10 rounded-xl bg-black object-contain p-1" />
         <p className="font-display text-lg font-semibold">{o.shop}</p>
       </header>
+
+      {placed && (
+        <div role="status" className="mt-6 rounded-2xl bg-good-soft p-4 text-good">
+          <p className="flex items-center gap-2 font-semibold"><Check className="size-5" strokeWidth={2.6} aria-hidden="true" />Order placed: {orderNo(o.order_no)}</p>
+          <p className="mt-1 text-sm text-ink">We&rsquo;ll pack it soon. Pay cash when the parcel arrives. Bookmark this page to check on your parcel any time.</p>
+          <a href="/" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Continue shopping</a>
+        </div>
+      )}
 
       <section className="mt-8">
         <p className="text-sm text-soft">Order {orderNo(o.order_no)}</p>
@@ -120,6 +132,9 @@ export default async function TrackPage(props: Props) {
           ))}
         </ul>
       </section>
+
+      {o.can_review && <ReviewForm token={(await props.params).token} />}
+      {o.reviewed && <p className="mt-8 text-center text-sm text-soft">Thank you for your review.</p>}
 
       {!stopped && (
         <section className="mt-8 rounded-3xl bg-brand-soft px-5 py-6 text-center text-brand-ink" aria-labelledby="thanks">

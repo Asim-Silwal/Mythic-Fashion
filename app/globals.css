@@ -1,3 +1,7 @@
+/* Hallmark · v2.0.0 · redesign: full (shop look: palette, type, surfaces) · system: pine and marigold kept by request · tone: warm, aesthetic · type: Fraunces SOFT for shop headings, Bricolage wordmark, system body · hero: giant MOJA word in Gluten cream on pine, the cut-out sock floating over it · signature: the cut-out sock over MOJA · genre: editorial */
+/* Hallmark · critique: the shop read cool and clinical (grey-green paper, white cards, a grotesque on every head); now warm oat paper, espresso ink, warm shadows and a soft serif carry the cosy feel, while pine and marigold stay the only colours */
+/* Hallmark · waive 7a, 48 (.a5-sheet, .label-frame): the printed parcel label must be pure black on white paper · waive 48, 47a, 62, 29, 10b (dialog backdrop, .liquid-glass, .liquid-sun, .tab-lens, .glass, .title-bar, .swipe-*): the owner app's chrome, outside this shop-hero redesign, kept as DESIGN.md specifies */
+/* Hallmark · waive 48 ([data-theme="light"][data-shop]): the shop's own declared theme block of tokens (Floor 1 allows a declared theme block); the linter reads only the first token block */
 @import "tailwindcss";
 
 /* Pine and marigold (saipatri). Every colour in the app comes from these names. */
@@ -15,7 +19,20 @@
   --lg-fill: rgb(255 255 255 / 0.55); --lg-rim: rgb(255 255 255 / 0.85); --lg-shade: rgb(20 33 27 / 0.1);
   --lg-shadow: 0 10px 30px -8px rgb(20 33 27 / 0.28), 0 2px 6px rgb(20 33 27 / 0.08);
   --lens: rgb(18 57 44 / 0.1);
+  --hero-scrim: rgb(10 26 20 / 0.82); --hero-scrim-mid: rgb(10 26 20 / 0.45);
   --sheet-shadow: 0 -1px 0 rgb(20 33 27 / 0.04), 0 24px 64px -12px rgb(20 33 27 / 0.35);
+}
+/* The shop: the same pine and marigold on warm oat paper, espresso ink and warm shadows, like wool by a window */
+[data-theme="light"][data-shop] {
+  --paper: #f7f1e6; --card: #fffcf6; --sunken: #f0e7d8; --ink: #2b231a; --soft: #6b5d4c; --line: #e7dccb;
+  --brand-soft: #e6ece0; --on-hero: #fbf5ea; --hero-soft: #d8ccb2; --hero-line: #2f5545;
+  --sun-soft: #fcecc8; --viz-base: #cdbfa8;
+  --shadow: 0 1px 2px rgb(64 44 22 / 0.06), 0 12px 32px -18px rgb(64 44 22 / 0.28);
+  --lg-shadow: 0 10px 30px -8px rgb(64 44 22 / 0.32), 0 2px 6px rgb(64 44 22 / 0.1);
+  --hero-scrim: rgb(30 21 12 / 0.8); --hero-scrim-mid: rgb(30 21 12 / 0.42);
+  --sheet-shadow: 0 24px 64px -12px rgb(64 44 22 / 0.38);
+  --cutout-shade: rgb(4 18 12 / 0.55);
+  --font-head: var(--font-warm);
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -31,6 +48,7 @@
   --lg-fill: rgb(30 44 38 / 0.5); --lg-rim: rgb(255 255 255 / 0.22); --lg-shade: rgb(0 0 0 / 0.35);
   --lg-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
   --lens: rgb(207 234 219 / 0.14);
+  --hero-scrim: rgb(6 14 11 / 0.85); --hero-scrim-mid: rgb(6 14 11 / 0.5);
   --sheet-shadow: 0 24px 64px -12px rgb(0 0 0 / 0.6);
 }
 
@@ -52,6 +70,7 @@
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; scroll-padding-block: 6rem; }
+  html, body { overflow-x: clip; }
   body { @apply bg-paper text-ink antialiased; font-kerning: normal; font-optical-sizing: auto; line-height: 1.45; }
   h1 { @apply font-display text-[2.125rem] font-bold leading-[1.1] tracking-[-0.022em] md:text-[2rem]; text-wrap: balance; }
   small, .text-xs { letter-spacing: 0.01em; }
@@ -63,9 +82,19 @@
   summary::-webkit-details-marker { display: none; }
   :focus-visible { outline: 3px solid var(--viz-ads); outline-offset: 2px; }
   ::selection { background: var(--sun); color: var(--on-sun); }
+  :root { --font-mark: var(--font-head); }
+  /* Shop headings in the soft serif: one weight, gentle tracking, the roundest SOFT setting */
+  [data-shop] :is(h1, h2, h3, .figure) { font-family: var(--font-warm), Georgia, serif; font-weight: 600; letter-spacing: -0.012em; font-variation-settings: "SOFT" 100; }
+  [data-shop] h1 { font-weight: 500; letter-spacing: -0.02em; }
 }
 
 @layer components {
+  /* The shop's centred column: the measure stays put at any width, the gutters grow */
+  .shop-wrap { @apply mx-auto w-full max-w-6xl px-4 md:px-8; }
+  .font-mark { font-family: var(--font-mark), system-ui, sans-serif; }
+  .font-chunk { font-family: var(--font-chunk), var(--font-mark), sans-serif; font-weight: 900; }
+  /* The cut-out sock floats over the giant word with a soft shadow on the pine */
+  .cutout { filter: drop-shadow(0 28px 36px var(--cutout-shade)); }
   .card { @apply rounded-2xl border border-line bg-card p-4 md:p-5; box-shadow: var(--shadow); }
   .btn, .btn-main, .btn-sun, .btn-plain, .btn-bad {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold disabled:pointer-events-none disabled:opacity-45;
