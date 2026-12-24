@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    // id keeps the already installed app the same app; scope "/" keeps the shop pages (checkout too) inside its window
+    id: "/dashboard", scope: "/",
     name: "Mythic Essentials", short_name: "Mythic", start_url: "/app/dashboard", display: "standalone",
     background_color: "#000000", theme_color: "#000000",
     icons: [

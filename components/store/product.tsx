@@ -54,7 +54,10 @@ export function ProductCard({ p, onOpen, priority }: { p: StoreProduct; onOpen: 
   const { add } = useCart();
   const { t, money } = useT();
   const [picked, setPicked] = useState<StoreColour | undefined>(firstInStock(p));
-  const photo = photosFor(p, picked)[0];
+  // The card photo the owner chose shows first; a colour’s own photo shows once the customer taps that colour
+  const [tapped, setTapped] = useState(false);
+  const photo = (tapped ? photosFor(p, picked)[0] : p.photos[0]) ?? photosFor(p, picked)[0];
+  const pick = (c: StoreColour) => { setPicked(c); setTapped(true); };
   const soldOut = !p.colours.some((c) => c.stock > 0);
   const canAdd = !!picked && picked.stock > 0;
   return (
@@ -69,8 +72,8 @@ export function ProductCard({ p, onOpen, priority }: { p: StoreProduct; onOpen: 
         {p.colours.length > 0 && <>
           <p className="text-sm text-soft">{t("colour")}: <span className="font-semibold text-ink">{picked?.name}</span>{picked && picked.stock > 0 && picked.stock <= 5 && <span className="text-sun-ink"> · {t("onlyLeft", { n: picked.stock })}</span>}</p>
           {/* Narrow cards (phones) fit 3 tap-sized items in a row, wider cards 5 */}
-          <div className="@[15rem]:hidden"><Swatches p={p} picked={picked} onPick={setPicked} onMore={() => onOpen(p, picked)} limit={3} /></div>
-          <div className="hidden @[15rem]:block"><Swatches p={p} picked={picked} onPick={setPicked} onMore={() => onOpen(p, picked)} limit={5} /></div>
+          <div className="@[15rem]:hidden"><Swatches p={p} picked={picked} onPick={pick} onMore={() => onOpen(p, picked)} limit={3} /></div>
+          <div className="hidden @[15rem]:block"><Swatches p={p} picked={picked} onPick={pick} onMore={() => onOpen(p, picked)} limit={5} /></div>
         </>}
         <div className="mt-auto flex flex-col gap-2.5 border-t border-sunken pt-3 @[15rem]:flex-row @[15rem]:items-center @[15rem]:justify-between">
           <div className="leading-none"><span className="figure block text-[1.875rem] text-brand">{money(p.price)}</span><span className="text-xs text-soft">{t("perPairCod")}</span></div>
