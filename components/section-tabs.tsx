@@ -7,7 +7,7 @@ import { TitleBar } from "./title-bar";
 const SECTIONS = {
   Products: [["/app/products", "All products"], ["/app/products/sales", "Sales"]],
   Finances: [["/app/finances", "Overview"], ["/app/expenses", "Expenses"], ["/app/ads", "Advertising"], ["/app/withdrawals", "Withdrawals"], ["/app/accounts", "Accounts"]],
-  Settings: [["/app/settings", "Store"], ["/app/store", "Website"], ["/app/settings/delivery", "Delivery"], ["/app/settings/account", "Account"]],
+  Settings: [["/app/settings", "Store"], ["/app/store", "Website"], ["/app/settings/reviews", "Reviews"], ["/app/settings/delivery", "Delivery"], ["/app/settings/account", "Account"]],
 } as const;
 type Section = keyof typeof SECTIONS;
 

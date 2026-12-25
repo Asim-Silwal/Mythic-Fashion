@@ -430,9 +430,10 @@ export async function decideReview(_: Result, f: FormData) {
   return save(async (d) => {
     const id = text(f, "review"), status = text(f, "status");
     if (status === "delete") {
-      const r = await d.from("reviews").delete().eq("id", id).select("photo");
-      const photo = r.data?.[0]?.photo;
-      if (!r.error && photo) await d.storage.from("shop").remove([photo]);
+      const r = await d.from("reviews").delete().eq("id", id).select("photo, photos");
+      const row = r.data?.[0] as { photo: string | null; photos: string[] | null } | undefined;
+      const files = [...new Set([...(row?.photos ?? []), ...(row?.photo ? [row.photo] : [])])];
+      if (!r.error && files.length) await d.storage.from("shop").remove(files);
       return r;
     }
     if (!["approved", "hidden", "pending"].includes(status)) throw new Invalid("Pick show or hide");

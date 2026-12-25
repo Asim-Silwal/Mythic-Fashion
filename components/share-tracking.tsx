@@ -4,7 +4,7 @@ import { Check, Copy, Share } from "lucide-react";
 import { useState } from "react";
 
 /** Copies text. Uses the clipboard API, and falls back to a hidden text box for browsers that block it. */
-async function copyText(text: string) {
+export async function copyText(text: string) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
   const box = document.createElement("textarea");
   box.value = text;

@@ -521,4 +521,23 @@ test("discount codes and reviews", async () => {
   assert.equal(cat.reviews[0].products[0], s.women.id);
   await assert.rejects(s.db.query("select * from reviews"));
   await assert.rejects(s.db.query("select * from discount_codes"));
+
+  // Reviews in steps: picks from the list, up to 3 photos in their own folder, and it waits for the owner
+  await s.db.exec("reset role;");
+  const ob = (await s.db.query("select id, track_token from orders where order_no=$1", [b.order_no])).rows[0];
+  await signIn(s.db, USER);
+  for (const st of ["processing", "packed", "delivery_processed", "picked_up"]) await s.db.query("select advance_order($1,$2)", [ob.id, st]);
+  await s.db.exec("reset role; set role anon;");
+  const steps = (picks, photos, rec = "yes") => s.db.query("select submit_review_steps($1,4,$2,$3,$4,$5,$6)", [ob.track_token, "Good socks.", picks, "Lovely colours", rec, photos]);
+  await assert.rejects(steps(["quality", "magic"], []), /Pick from the list/);
+  await assert.rejects(steps(["quality"], [], "perhaps"), /Pick an answer/);
+  const pic = (n) => `reviews/${ob.track_token}/${"0".repeat(8)}-0000-0000-0000-${String(n).padStart(12, "0")}.webp`;
+  await assert.rejects(steps(["quality"], [pic(1), pic(2), pic(3), pic(4)]), /up to 3/);
+  await assert.rejects(steps(["quality"], ["reviews/someone-else/x.webp"]), /photo/);
+  await steps(["quality", "comfort", "quality"], [pic(1), pic(2)]);
+  await assert.rejects(steps(["price"], []), /can.t be reviewed/);
+  await signIn(s.db, USER);
+  const rv = (await s.db.query("select rating, body, picks, other, recommend, photo, photos, status from reviews where order_id=$1", [ob.id])).rows[0];
+  assert.deepEqual([rv.rating, rv.body, rv.picks.sort(), rv.other, rv.recommend, rv.photo, rv.photos, rv.status],
+    [4, "Good socks.", ["comfort", "quality"], "Lovely colours", "yes", pic(1), [pic(1), pic(2)], "pending"]);
 });

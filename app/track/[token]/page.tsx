@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Box, Check, CircleX, ClipboardList, Heart, House, Truck, Undo2, Van, type LucideIcon } from "lucide-react";
 import { ItemGroups } from "@/components/order-items";
 import { orderNo, showTime } from "@/lib/format";
 import { db } from "@/lib/supabase";
-import { ReviewForm } from "@/components/review-form";
 import type { OrderState } from "@/lib/types";
 
 // The customer's page: the shop name, their first name, order number, what they ordered, and where it is.
@@ -127,7 +127,12 @@ export default async function TrackPage(props: Props) {
         <div className="card mt-3 py-1 md:py-1"><ItemGroups prices={false} lines={o.items.map((i) => ({ product_id: i.product_id ?? null, product_name: i.name, colour_name: i.colour ?? "", quantity: i.quantity, price_per_piece: 0 }))} /></div>
       </section>
 
-      {o.can_review && <ReviewForm token={(await props.params).token} />}
+      {o.can_review && (
+        <Link href={`/review/${(await props.params).token}`} className="card mt-8 flex items-center gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-soft text-sun-ink"><Heart className="size-6" aria-hidden="true" /></span>
+          <span><strong className="block font-display text-lg">How are your socks?</strong><span className="block text-sm text-soft">मोजा कस्तो लाग्यो? Tell us in 30 seconds.</span></span>
+        </Link>
+      )}
       {o.reviewed && <p className="mt-8 text-center text-sm text-soft">Thank you for your review.</p>}
 
       {!stopped && (

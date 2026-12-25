@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { advanceOrder, closeOrder, deleteOrder, editContact, forgetTestParcel, sendToPnd, undoStep } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AreaField } from "@/components/area-field";
-import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, Pencil, Phone, StickyNote, Truck } from "lucide-react";
+import { CalendarClock, ChevronLeft, TriangleAlert, ExternalLink, MapPin, MessageSquareHeart, Pencil, Phone, StickyNote, Truck } from "lucide-react";
 import { pndBranches, pndConfig, pndDetails, pndPhone, pndStatuses, type PndDetails } from "@/lib/pnd";
 import { cache, Suspense } from "react";
 import { Tracker } from "@/components/progress";
@@ -13,6 +13,7 @@ import { RefreshNow } from "@/components/refresh-now";
 import { ItemGroups } from "@/components/order-items";
 import { PrintBillLink } from "@/components/print-button";
 import { ShareTracking } from "@/components/share-tracking";
+import { AskReview } from "@/components/ask-review";
 import { addDays, dayOf, orderNo, rs, showDay, showTime } from "@/lib/format";
 import { itemsText, WITH_LINES } from "@/lib/group-items";
 import { db, load } from "@/lib/supabase";
@@ -28,11 +29,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const d = await db();
-  const [o, history, parcel, saved] = await Promise.all([
+  const [o, history, parcel, saved, review, shopName] = await Promise.all([
     load<Order | null>(d.from("order_summary").select(WITH_LINES).eq("id", id).maybeSingle()),
     load<History[]>(d.from("order_state_history").select("*").eq("order_id", id).order("id")),
     load<Parcel | null>(d.from("pnd_shipments").select("*").eq("order_id", id).maybeSingle()),
     load<{ pnd_branch: string; pnd_area: string; track_token: string; source: string } | null>(d.from("orders").select("pnd_branch, pnd_area, track_token, source").eq("id", id).maybeSingle()),
+    load<{ rating: number } | null>(d.from("reviews").select("rating").eq("order_id", id).maybeSingle()),
+    load<{ name: string }>(d.from("businesses").select("name").single()).then((b) => b.name),
   ]);
   if (!o) notFound();
 
@@ -60,6 +63,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (canSend) pndBranches().catch(() => {});
   const description = itemsText(o.lines);
 
+  // A review is worth asking for once the socks have been worn a couple of days
+  const askFrom = o.delivered_at && ["delivered", "completed", "settled"].includes(o.state) ? addDays(dayOf(o.delivered_at), 2) : null;
+  const canAsk = !!askFrom && !review && !!saved?.track_token && askFrom <= dayOf(new Date().toISOString());
+
   const times = Object.fromEntries(history.filter((h) => !h.undone_at).map((h) => [h.to_state, showTime(h.changed_at)]));
 
   return (
@@ -77,6 +84,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <section className="card space-y-5" aria-label="Progress">
           <Tracker state={o.state} cod={cod} times={times} />
           {saved?.track_token && <ShareTracking token={saved.track_token} orderLabel={orderNo(o.order_no)} customer={o.customer_name} />}
+          {canAsk && <AskReview token={saved!.track_token} customer={o.customer_name} shop={shopName} />}
+          {askFrom && !canAsk && !review && <p className="flex items-center gap-2.5 text-sm text-soft"><MessageSquareHeart className="size-5 shrink-0" aria-hidden="true" />You can ask for a review from {showDay(askFrom)}</p>}
+          {review && <Link href="/app/settings/reviews" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-brand-ink"><MessageSquareHeart className="size-5 shrink-0" aria-hidden="true" />Reviewed: {review.rating} of 5 stars. See reviews</Link>}
           {cod && o.delivered_at && o.state === "delivered" && (
             <p className="flex items-center gap-2.5 rounded-xl bg-sun-soft px-3.5 py-3 text-sun-ink"><CalendarClock className="size-5 shrink-0" aria-hidden="true" />Usually withdrawable from {showDay(addDays(dayOf(o.delivered_at), 3))}</p>
           )}
