@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, PackageCheck, RefreshCw, Truck } from "lucide-react";
+import { Deals } from "@/components/store/deals";
 import { Faq } from "@/components/store/faq";
 import { Hero } from "@/components/store/hero";
 import { PairBuilder } from "@/components/store/pair-builder";
@@ -14,7 +15,7 @@ import { getCatalog, inStock } from "@/lib/store";
 export const dynamic = "force-dynamic";
 
 export default async function ShopHome() {
-  const [{ shop, slides, products, reviews }, { lang, t, money }] = await Promise.all([getCatalog(), getT()]);
+  const [{ shop, slides, products, reviews, deals }, { lang, t, money }] = await Promise.all([getCatalog(), getT()]);
   const prices = products.map((p) => p.price).filter((n) => n > 0);
   const from = prices.length ? Math.min(...prices) : null;
   const pairs = from ? Math.ceil(shop.free_delivery_min / from) : null;
@@ -45,6 +46,8 @@ export default async function ShopHome() {
         from={from} freeMin={shop.free_delivery_min} categories={{ ladies: products.some((p) => p.category === "ladies"), men: products.some((p) => p.category === "men") }} />
 
       <div className="over-stage">
+      {deals.length > 0 && <Deals deals={deals} />}
+
       <section aria-labelledby="socks" className="shop-wrap shop-gap">
         <div className="mb-10 flex items-end justify-between gap-6 md:mb-16">
           <div><h2 id="socks" className="shop-h2">{t("winterSocks")}</h2><p className="mt-3 text-soft">{t("tapHint")}</p></div>

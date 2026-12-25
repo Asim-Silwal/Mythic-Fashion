@@ -418,6 +418,10 @@ export async function toggleCode(_: Result, f: FormData) {
   return save((d) => d.from("discount_codes").update({ active: text(f, "active") === "1" }).eq("id", text(f, "code")));
 }
 
+export async function showCode(_: Result, f: FormData) {
+  return save((d) => d.from("discount_codes").update({ on_website: text(f, "show") === "1" }).eq("id", text(f, "code")));
+}
+
 export async function removeCode(_: Result, f: FormData) {
   return save((d) => d.from("discount_codes").delete().eq("id", text(f, "code")));
 }

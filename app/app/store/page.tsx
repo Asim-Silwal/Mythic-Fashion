@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronDown, ExternalLink, MessageCircle, Snowflake, Star, Trash2 } from "lucide-react";
-import { addCode, decideReview, heroPhoto, removeCode, removeSlide, saveExtras, saveIntro, addSlide, toggleCode } from "@/app/actions";
+import { addCode, decideReview, heroPhoto, removeCode, removeSlide, saveExtras, saveIntro, addSlide, showCode, toggleCode } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { PhotoButton } from "@/components/photo-button";
 import { SectionHead } from "@/components/section-tabs";
@@ -13,7 +13,7 @@ import { db, load } from "@/lib/supabase";
 export const metadata = { title: "Website" };
 
 type Row = Slide & { sort: number };
-type Code = { id: string; code: string; kind: "amount" | "percent"; value: number; min_order: number; max_uses: number | null; uses: number; ends_on: string | null; active: boolean };
+type Code = { id: string; code: string; kind: "amount" | "percent"; value: number; min_order: number; max_uses: number | null; uses: number; ends_on: string | null; active: boolean; on_website: boolean };
 type Review = { id: string; first_name: string; area: string; rating: number; body: string; photo: string | null; status: "pending" | "approved" | "hidden"; created_at: string; order_id: string };
 
 const codeText = (c: Code) => `${c.kind === "amount" ? `${rs(c.value)} off` : `${c.value}% off`}${c.min_order ? ` orders of ${rs(c.min_order)}+` : ""}`;
@@ -109,13 +109,14 @@ export default async function Store() {
       </section>
 
       <section className="card space-y-4">
-        <div><h2>Discount codes</h2><p className="text-sm text-soft">Customers type a code at checkout. One code per order.</p></div>
+        <div><h2>Discount codes</h2><p className="text-sm text-soft">Customers type a code at checkout. One code per order. Codes you show on the website appear as deals on the home page.</p></div>
         {codes.length > 0 && <ul className="divide-y divide-line">{codes.map((c) => (
-          <li key={c.id} className="flex items-center gap-3 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono font-semibold tracking-wide">{c.code} <span className={`ml-1 rounded-full px-2 py-0.5 font-sans text-xs ${c.active ? "bg-good-soft text-good" : "bg-sunken text-soft"}`}>{c.active ? "On" : "Off"}</span></p>
+          <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="font-mono font-semibold tracking-wide">{c.code} <span className={`ml-1 rounded-full px-2 py-0.5 font-sans text-xs ${c.active ? "bg-good-soft text-good" : "bg-sunken text-soft"}`}>{c.active ? "On" : "Off"}</span>{c.on_website && <span className="ml-1 rounded-full bg-brand-soft px-2 py-0.5 font-sans text-xs text-brand-ink">On the website</span>}</p>
               <p className="text-sm text-soft">{codeText(c)} · used {c.uses}{c.max_uses ? ` of ${c.max_uses}` : ""}{c.ends_on ? ` · until ${c.ends_on}` : ""}</p>
             </div>
+            <ActionForm action={showCode} hidden={{ code: c.id, show: c.on_website ? "0" : "1" }} className="" submit={c.on_website ? "Hide from website" : "Show on website"} submitClass="btn-plain min-h-11 px-3" />
             <ActionForm action={toggleCode} hidden={{ code: c.id, active: c.active ? "0" : "1" }} className="" submit={c.active ? "Turn off" : "Turn on"} submitClass="btn-plain min-h-11 px-3" />
             <ActionForm action={removeCode} hidden={{ code: c.id }} className="" submit={<Trash2 className="size-4" aria-label={`Delete ${c.code}`} />} submitClass="grid size-11 place-items-center rounded-xl text-bad"
               confirm={{ title: `Delete ${c.code}?`, body: "Customers can no longer use it. Orders that used it keep their discount.", yes: "Delete" }} />

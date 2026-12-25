@@ -8,6 +8,7 @@ export type StoreProduct = {
   category: ProductCategory; tag: ProductTag | null; photos: string[]; on_website: boolean; colours: StoreColour[];
 };
 export type ShopReview = { id: string; name: string; area: string; rating: number; body: string; photo: string | null; products: string[]; at: string };
+export type Deal = { code: string; kind: "amount" | "percent"; value: number; min_order: number };
 export type Slide = { id: string; photo: string; headline: string; line: string; button: string; link: string };
 export type Catalog = {
   /** True when the signed-in owner is looking: products not on the website yet are included */
@@ -17,13 +18,15 @@ export type Catalog = {
   products: StoreProduct[];
   /** Approved reviews, newest first */
   reviews: ShopReview[];
+  /** Discount codes the owner shows on the home page, smallest minimum first */
+  deals: Deal[];
 };
 
 /** Everything the shop pages show, read once per request */
 export const getCatalog = cache(async (): Promise<Catalog> => {
   const { data, error } = await (await db()).rpc("shop_catalog", { p_preview: false });
   if (error || !data) throw new Error("The shop could not load. Please try again.");
-  return data as Catalog;
+  return { ...(data as Catalog), deals: (data as Catalog).deals ?? [] };
 });
 
 export const inStock = (p: StoreProduct) => p.colours.some((c) => c.stock > 0);
