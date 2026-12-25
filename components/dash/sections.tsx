@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ItemsBrief } from "@/components/order-items";
 import { Delta, PayTag, StateTag } from "@/components/ui";
 import { dayOf, orderNo, rs, showDay } from "@/lib/format";
-import { LOW_STOCK, OPEN, type Overview } from "@/lib/overview";
+import { LOW_STOCK, type Overview } from "@/lib/overview";
 import { Thumb } from "./table";
 
 /** A plain titled block: a heading, one link to the full page, and the content */
@@ -18,12 +18,16 @@ export function Block({ id, title, link, children, className = "" }: { id: strin
 }
 
 /** The four numbers that matter, side by side: sales leads */
-export function Metrics({ o, versus }: { o: Overview; versus: string }) {
+export function Metrics({ o }: { o: Overview }) {
+  // Boost (ad) spend for each order placed in these dates
+  const boost = (ads: number, orders: number) => (orders ? Math.round(ads / orders) : 0);
+  const perOrder = boost(o.now.ads, o.received), perOrderBefore = boost(o.prev.ads, o.receivedBefore);
   const list = [
     ["Total sales", rs(o.now.revenue), o.now.revenue, o.prev.revenue, true, ""],
     ["Net profit", rs(o.now.net_profit), o.now.net_profit, o.prev.net_profit, true, ""],
     ["Total orders", o.received.toLocaleString("en-IN"), o.received, o.receivedBefore, true, ""],
-    ["Pending orders", o.waiting.length.toLocaleString("en-IN"), o.waiting.length, o.openBefore, false, `/app/orders?state=${OPEN.join(",")}`],
+    // Never compared: it is a running balance, not a total for these dates
+    [o.stockOwed < 0 ? "Stock paid ahead" : "Stock to pay", rs(Math.abs(o.stockOwed)), 0, 0, false, "/app/expenses"],
   ] as const;
   return (
     <section aria-label="Business overview" className="overview rounded-2xl p-5 text-on-hero md:p-7">
@@ -32,11 +36,26 @@ export function Metrics({ o, versus }: { o: Overview; versus: string }) {
           <div key={name} className={`min-w-0 ${i ? "xl:border-l xl:border-white/12 xl:pl-6" : ""}`}>
             <h2 className="metric-name">{href ? <Link href={href} className="-my-3 inline-flex min-h-11 items-center underline decoration-white/30 underline-offset-4 hover:text-on-hero">{name}</Link> : name}</h2>
             <p className={`figure mt-3 text-[1.625rem] md:text-[2.125rem] ${i ? "" : "text-sun"}`}>{text}</p>
-            <p className="mt-3 text-sm text-hero-soft"><Delta now={now} prev={prev} upIsGood={upIsGood} onHero /></p>
+            {/* Only a real change shows; "nothing to compare" is left out */}
+            {prev !== 0 && now !== prev && <p className="mt-3 text-sm text-hero-soft"><Delta now={now} prev={prev} upIsGood={upIsGood} onHero /></p>}
           </div>
         ))}
       </div>
-      <p className="mt-6 border-t border-white/12 pt-4 text-sm text-hero-soft">Compared with {versus}. Pending orders are compared with the day these dates began.</p>
+      {/* Small print: what was spent in these dates, and where the cash is now */}
+      <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-white/12 pt-4 text-sm md:grid-cols-4">
+        {([
+          ["Expenses", rs(o.now.delivery_cost + o.now.packaging + o.now.fees + o.now.ads + o.now.other), "/app/expenses", null],
+          ["Boost per order", o.received ? rs(perOrder) : "—", "/app/ads", perOrderBefore && o.received ? `${rs(perOrderBefore)} before` : null],
+          ["Pick & Drop", rs(o.ready), "/app/withdrawals", o.collecting > 0 ? `+${rs(o.collecting)} on the way` : null],
+          ["Bank", rs(o.bank), "/app/accounts?account=my_bank", null],
+        ] as const).map(([name, amount, href, note]) => (
+          <div key={name} className="min-w-0">
+            <dt className="text-hero-soft"><Link href={href} className="-my-3 inline-flex min-h-11 items-center hover:text-on-hero">{name}</Link></dt>
+            <dd className="money font-semibold text-on-hero">{amount}</dd>
+            {note && <dd className="truncate text-xs text-hero-soft">{note}</dd>}
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

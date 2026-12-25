@@ -97,9 +97,14 @@ test("(c) returned order, and its charge never blocks settling others", async ()
   const d = await s.dash();
   assert.equal(d.revenue, 1398);
   assert.equal(d.delivery_cost, 150);
-  assert.equal(d.packaging, 150);
+  // Packaging counts from what was bought, never from the orders themselves
+  assert.equal(d.packaging, 0);
   assert.equal(d.fees, 5);
-  assert.equal(d.net_profit, 1398 - 720 - 150 - 150 - 5);
+  assert.equal(d.net_profit, 1398 - 720 - 150 - 5);
+  await s.db.query("select create_expense(gen_random_uuid(), np_today(), 'packaging', 70, 'Bags')");
+  const p = await s.dash();
+  assert.equal(p.packaging, 70);
+  assert.equal(p.net_profit, 1398 - 720 - 150 - 5 - 70);
   assert.equal(d.delivered, 2);
 });
 
@@ -177,7 +182,7 @@ test("ad top-up: $10 at 147.90 is Rs 1,479 of ad spend, and the charts agree wit
   const d = (await s.db.query("select dashboard(np_today(),np_today(),np_today()-1,np_today()-1,np_today()-13) d")).rows[0].d;
   assert.equal(d.now.ads, 2320);
   assert.equal(d.usd_cents, 1550);
-  assert.equal(d.now.net_profit, 289 - 2320 + 150 - 150);
+  assert.equal(d.now.net_profit, 339 - 2320 + 150 - 150); // the order margin; packaging counts only when bought
   assert.equal(d.prev.net_profit, 0);
   assert.equal(d.daily.length, 14);
   assert.equal(d.daily.reduce((n, x) => n + x.net_profit, 0), d.now.net_profit);

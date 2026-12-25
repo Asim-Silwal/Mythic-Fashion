@@ -41,7 +41,7 @@ export function MoneyPanel({ m, dates }: { m: Money; dates: string }) {
               <dd className="hidden text-right tabular-nums text-soft sm:block">{share(t.net_profit)}</dd><dd data-profit className={`figure text-3xl ${t.net_profit < 0 ? "text-bad" : "text-good"}`}>{rs(t.net_profit)}</dd>
             </div>
           </dl>
-          <p className="text-sm text-soft">Refunded in these dates: <b className="money text-ink">{rs(m.refunded)}</b>, already taken out of revenue. Stock and packaging you bought: <b className="money text-ink">{rs(m.bought)}</b>. That left your bank, but it is a cost only when an order uses it.</p>
+          <p className="text-sm text-soft">Refunded in these dates: <b className="money text-ink">{rs(m.refunded)}</b>, already taken out of revenue. Stock you bought: <b className="money text-ink">{rs(m.bought)}</b>. That left your bank, but it is a cost only when an order uses it.</p>
         </div>
         <div>
           <h3 className="font-semibold">Where the cash is <span className="font-normal text-soft">right now</span></h3>

@@ -45,7 +45,7 @@ const byColour = (list: Colour[]) => [...list].sort((a, b) => a.sort - b.sort ||
 export async function loadOverview(r: Range) {
   const d = await db();
   const placedFrom = [r.prevFrom, r.chartFrom].sort()[0], opened = start(addDays(r.prevTo, 1));
-  const [x, balances, placed, products, open, reviews, openBefore, recent] = await Promise.all([
+  const [x, balances, placed, products, open, reviews, openBefore, recent, soldCost, stockPaid] = await Promise.all([
     load<{ now: Totals; prev: Totals; daily: Day[] }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: placedFrom })),
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
     all<{ created_at: string }>((a, b) => d.from("orders").select("created_at").gte("created_at", start(placedFrom)).lt("created_at", start(addDays(r.to, 1))).order("id").range(a, b)),
@@ -55,6 +55,9 @@ export async function loadOverview(r: Range) {
     // Orders that were still open when the day after the earlier period began
     count(d.from("orders").select("id", { count: "exact", head: true }).lt("created_at", opened).or(`delivered_at.is.null,delivered_at.gte.${opened}`).or(`closed_at.is.null,closed_at.gte.${opened}`)),
     load<Order[]>(d.from("order_summary").select(WITH_LINES).order("order_no", { ascending: false }).limit(5)),
+    // Stock to pay, all time: what the socks cost in orders whose money you have withdrawn, less what was paid for stock
+    all<{ product_cost: number }>((a, b) => d.from("order_summary").select("product_cost").eq("state", "settled").order("order_no").range(a, b)),
+    all<{ amount: number }>((a, b) => d.from("expenses").select("amount").eq("category", "stock_purchase").is("voided_at", null).order("id").range(a, b)),
   ]);
 
   const perDay = new Map<string, number>();
@@ -77,6 +80,9 @@ export async function loadOverview(r: Range) {
   return {
     now: x.now, prev: x.prev, reviews, openBefore, waiting, goods, recent,
     ready: balances.find((b) => b.account === "pd_available")?.balance ?? 0,
+    stockOwed: soldCost.reduce((n, o) => n + o.product_cost, 0) - stockPaid.reduce((n, e) => n + e.amount, 0),
+    collecting: balances.find((b) => b.account === "pd_pending")?.balance ?? 0,
+    bank: balances.find((b) => b.account === "my_bank")?.balance ?? 0,
     daily: rows.filter((d) => d.day >= r.chartFrom),
     // The earlier dates, to draw behind these. A short period shows two weeks instead, so there is nothing to line up.
     before: r.chartFrom === r.from ? rows.filter((d) => within(d.day, r.prevFrom, r.prevTo)) : [],
@@ -92,7 +98,7 @@ export async function loadMoney(r: Range) {
     load<{ now: Totals }>(d.rpc("dashboard", { p_from: r.from, p_to: r.to, p_prev_from: r.prevFrom, p_prev_to: r.prevTo, p_chart_from: r.from })),
     load<{ account: Account; balance: number }[]>(d.from("account_balances").select("*")),
     all<{ profit: number }>((a, b) => d.from("order_summary").select("profit").in("state", [...OPEN]).order("order_no").range(a, b)),
-    all<{ amount: number }>((a, b) => d.from("expenses").select("amount").in("category", ["packaging", "stock_purchase"]).is("voided_at", null).gte("spent_on", r.from).lte("spent_on", r.to).order("id").range(a, b)),
+    all<{ amount: number }>((a, b) => d.from("expenses").select("amount").eq("category", "stock_purchase").is("voided_at", null).gte("spent_on", r.from).lte("spent_on", r.to).order("id").range(a, b)),
     all<{ refund_amount: number }>((a, b) => d.from("orders").select("refund_amount").gt("refund_amount", 0).gte("closed_at", start(r.from)).lt("closed_at", start(addDays(r.to, 1))).order("id").range(a, b)),
   ]);
   const bal = (a: Account) => balances.find((b) => b.account === a)?.balance ?? 0;

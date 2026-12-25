@@ -7,8 +7,8 @@ import { ActionForm } from "./action-form";
 import { Field, Rupees } from "./ui";
 
 const HINT: Partial<Record<Category, string>> = {
-  packaging: "Reduces My Bank only. Each order already counts its own packaging cost in profit.",
-  stock_purchase: "Reduces My Bank only. Each order already counts its own product cost in profit.",
+  packaging: "Counts as a cost on the day you buy it. Orders carry no packaging cost of their own.",
+  stock_purchase: "Reduces My Bank only. Stock to pay grows once you withdraw an order’s money from Pick & Drop.",
   delivery: "Only for extra delivery costs. Delivery on orders is recorded for you.",
   withdrawal_fee: "Only for extra fees. Fees on withdrawals are recorded for you.",
 };

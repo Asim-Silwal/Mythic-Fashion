@@ -183,7 +183,6 @@ export function NewOrder({ products, pnd }: { products: Sellable[]; pnd: boolean
         <Choice label="Who pays delivery?" name="delivery_payer" value={payer} onChange={setPayer} options={[["customer", "Customer", User], ["me", "Me (free)", Gift]]} />
         <Choice label="Payment" name="payment_type" value={pay} onChange={setPay} options={[["cod", "On delivery", Banknote], ["prepaid", "Prepaid", Landmark]]} />
         {pay === "prepaid" && <p className="text-sm text-soft">{rs(total)} is added to My Bank when you create the order.</p>}
-        <Rupees label="Packaging cost" name="packaging_cost" defaultValue="50" required />
         <Field label="Notes (optional, not on the bill)" name="notes" />
       </section>
       <section className="card" aria-label="Bill">{bill}</section>

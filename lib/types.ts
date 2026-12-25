@@ -42,7 +42,7 @@ export const CATEGORY_LABEL = {
 } as const;
 export type Category = keyof typeof CATEGORY_LABEL;
 /** Already counted inside each order, so these only move the bank balance */
-export const NOT_IN_PROFIT: Category[] = ["packaging", "stock_purchase"];
+export const NOT_IN_PROFIT: Category[] = ["stock_purchase"];
 
 export type Totals = {
   revenue: number; product_cost: number; delivery_cost: number; packaging: number; fees: number; ads: number; other: number;

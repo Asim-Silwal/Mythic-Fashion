@@ -44,7 +44,7 @@ export default async function Bill(props: Props) {
         </div>
         <p className="mb-3 text-center text-sm text-soft print:hidden">Prints on A5 paper. On a phone it opens the share menu with the label as a PDF. <a href={`/bill/${o.id}/pdf`} target="_blank" className="underline underline-offset-2">Open as PDF</a></p>
 
-        {/* One A5 sheet: the parcel label at the top, what to pack under it. Black and white only. */}
+        {/* One A5 sheet: the parcel label. Black and white only. */}
         <article className="a5-sheet mx-auto flex flex-col bg-white p-[7mm] shadow-sm print:p-0 print:shadow-none">
           <section className="label-frame px-[6mm] pb-[5mm] pt-[5mm]">
             <div className="flex items-start justify-between gap-4">
@@ -62,7 +62,8 @@ export default async function Bill(props: Props) {
             <p className="mt-[4mm] text-center text-[10.5pt] font-bold uppercase leading-relaxed tracking-[0.06em]">Thank you for shopping with us<br />Please leave us your review after use</p>
           </section>
 
-          <section className="px-[2mm] pt-[6mm] text-[10pt] leading-snug">
+          {/* What to pack, for the screen only: the printed label stops at the thank-you note */}
+          <section className="px-[2mm] pt-[6mm] text-[10pt] leading-snug print:hidden">
             <h2 className="text-[11pt] font-bold">Order {orderNo(o.order_no)}: {pairs(groups.reduce((n, g) => n + g.quantity, 0))}</h2>
             <ul className="mt-[2mm] border-t border-black">
               {groups.map((g) => (

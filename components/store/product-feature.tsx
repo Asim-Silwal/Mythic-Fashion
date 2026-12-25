@@ -14,7 +14,7 @@ export function ProductFeature({ p, flip }: { p: StoreProduct; flip?: boolean })
   const { t, money } = useT();
   const { add } = useCart();
   const router = useRouter();
-  const { slides, index, go, picked, pick } = useGallery(p);
+  const { slides, index, go, picked, pick } = useGallery(p, undefined, true);
   const canAdd = !!picked && picked.stock > 0;
 
   return (

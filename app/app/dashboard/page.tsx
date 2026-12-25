@@ -3,7 +3,6 @@ import { Performance } from "@/components/charts/trend";
 import { Notifications, type Alert } from "@/components/dash/header";
 import { LowStock, Metrics, RecentOrders } from "@/components/dash/sections";
 import { PeriodPicker } from "@/components/period-picker";
-import { QuickActions } from "@/components/quick-actions";
 import { TitleBar } from "@/components/title-bar";
 import { periodRange, rs, showDay, today } from "@/lib/format";
 import { loadOverview, LOW_STOCK, OPEN, type Overview } from "@/lib/overview";
@@ -49,8 +48,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </header>
         <TitleBar title="Dashboard" />
       </div>
-      <Metrics o={o} versus={r.versus} />
-      <QuickActions />
+      <Metrics o={o} />
       <Performance key={`${r.from}${r.to}`} daily={o.daily} before={o.before} versus={r.versus} dates={span(r.chartFrom, r.to)} />
       <div className="grid gap-4 md:gap-6 xl:grid-cols-3 xl:items-start">
         <div className="min-w-0 xl:col-span-2"><RecentOrders o={o} /></div>

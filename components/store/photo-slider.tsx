@@ -9,15 +9,19 @@ import { useT } from "./lang";
 type Slide = { photo: string; colour?: StoreColour };
 
 /** A product's photos and its colours as one thing: sliding to a colour picks it, picking a colour slides to it */
-export function useGallery(p: StoreProduct, start?: StoreColour) {
+export function useGallery(p: StoreProduct, start?: StoreColour, cover?: boolean) {
   const slides = useMemo<Slide[]>(() => {
     const colours = p.colours.filter((c) => c.photo).map((c) => ({ photo: c.photo!, colour: c }));
     const own = p.photos.filter((x) => !colours.some((c) => c.photo === x)).map((photo) => ({ photo }));
-    return [...colours, ...own];
+    // The card photo the owner chose leads, ahead of the colours
+    const lead = own.findIndex((o) => o.photo === p.photos[0]);
+    return lead >= 0 ? [own[lead], ...colours, ...own.filter((_, i) => i !== lead)] : [...colours, ...own];
   }, [p]);
-  const [picked, setPicked] = useState<StoreColour | undefined>(start ?? p.colours.find((c) => c.stock > 0) ?? p.colours[0]);
+  // `cover`: open on the card photo, as the shop card does. A colour's photo chosen as the card photo also picks that colour.
+  const first = cover ? slides.findIndex((s) => s.photo === p.photos[0]) : -1;
+  const [picked, setPicked] = useState<StoreColour | undefined>(start ?? (first >= 0 ? slides[first].colour : undefined) ?? p.colours.find((c) => c.stock > 0) ?? p.colours[0]);
   const spot = (c?: StoreColour) => slides.findIndex((s) => s.colour && s.colour.id === c?.id);
-  const [index, setIndex] = useState(() => Math.max(0, spot(picked)));
+  const [index, setIndex] = useState(() => (first >= 0 ? first : Math.max(0, spot(picked))));
   const go = (i: number) => { setIndex(i); const c = slides[i]?.colour; if (c) setPicked(c); };
   const pick = (c: StoreColour) => { setPicked(c); const i = spot(c); if (i >= 0) setIndex(i); };
   return { slides, index, go, picked, pick };

@@ -80,7 +80,7 @@ export async function createOrder(_: Result, f: FormData): Promise<Result> {
     return d.rpc("create_order_by_colour", {
       p_id: id, p_customer_name: text(f, "customer_name"), p_phone: text(f, "phone"), p_address: text(f, "address"),
       p_delivery_charge: whole(f, "delivery_charge", "Delivery charge"), p_delivery_payer: text(f, "delivery_payer"),
-      p_payment_type: text(f, "payment_type"), p_packaging_cost: whole(f, "packaging_cost", "Packaging cost"),
+      p_payment_type: text(f, "payment_type"), p_packaging_cost: 0, // packaging counts from what you buy, in Expenses
       p_notes: text(f, "notes"), p_items: JSON.parse(text(f, "items") || "[]"),
       p_discount: text(f, "discount") ? whole(f, "discount", "Discount") : 0,
     }).then((r): Reply => r.error?.code === "PGRST202" // the function is missing
