@@ -44,4 +44,5 @@ function isShop(path: string) {
 // Logo and icon files stay public, so the sign-in page and browser tab can show them.
 // Customer tracking and review pages (/track/..., /review/...) are public too: each link has its own secret code.
 // So is the Pick & Drop webhook (/api/pnd/webhook): it checks its own secret key.
-export const config = { matcher: ["/((?!_next/|brand/|track/|review/|api/pnd/webhook|sw.js|icon.png|apple-icon.png|manifest.webmanifest).*)"] };
+// Google Search Console reads its verification file (/google….html) without signing in.
+export const config = { matcher: ["/((?!_next/|brand/|track/|review/|api/pnd/webhook|google[0-9a-f]+\\.html|sw.js|icon.png|apple-icon.png|manifest.webmanifest).*)"] };
